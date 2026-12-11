@@ -1,11 +1,12 @@
 package net.mizukilab.pit.util.scoreboard;
 
+import net.mizukilab.pit.util.chat.DisplayText;
+
 import cn.charlotte.pit.ThePit;
 import cn.charlotte.pit.event.AssemblePostUpdateEvent;
 import cn.charlotte.pit.event.AssembleUpdateEvent;
 import lombok.SneakyThrows;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
@@ -78,7 +79,7 @@ public class AssembleThread implements Runnable {
                 }
                 // Just make a variable so we don't have to
                 // process the same thing twice.
-                String title = ChatColor.translateAlternateColorCodes('&', adapter.getTitle(player));
+                String title = DisplayText.render(player, adapter.getTitle(player));
 
                 // Update the title if needed.
                 if (!objective.getDisplayName().equals(title)) {
@@ -110,8 +111,7 @@ public class AssembleThread implements Runnable {
                         // Translate any colors.
                         String textToTranslate = newLines.get(i);
                         if (textToTranslate == null) textToTranslate = "";
-                        String line = ChatColor.
-                                translateAlternateColorCodes('&', textToTranslate);
+                        String line = DisplayText.render(player, textToTranslate);
 
                         // If the entry is null, just create a new one.
                         // Creating a new AssembleBoardEntry instance will add

@@ -1,10 +1,7 @@
 package net.mizukilab.pit.tab
 
 import cn.charlotte.pit.ThePit
-import com.comphenix.protocol.PacketType
-import com.comphenix.protocol.ProtocolLibrary
-import com.comphenix.protocol.wrappers.WrappedChatComponent
-import me.clip.placeholderapi.PlaceholderAPI
+import net.mizukilab.pit.util.chat.DisplayText
 import net.mizukilab.pit.config.TabConfiguration.animation
 import net.mizukilab.pit.config.TabConfiguration.delay
 import net.mizukilab.pit.config.TabConfiguration.head
@@ -61,8 +58,8 @@ open class TabHandle {
             }
         }
         // Only animation and common formatting are shared. PAPI remains per player.
-        val headerText = replaceVariables(head, currentValues).replace("&", "§").replace("/s", "§r")
-        val footerText = replaceVariables(part, currentValues).replace("&", "§").replace("/s", "§r")
+        val headerText = replaceVariables(head, currentValues).replace("/s", "§r")
+        val footerText = replaceVariables(part, currentValues).replace("/s", "§r")
         for (player in players) {
             updatePlayerTabList(player, headerText, footerText)
         }
@@ -70,8 +67,8 @@ open class TabHandle {
 
     private fun updatePlayerTabList(player: Player, headerText: String, footerText: String) {
         try {
-            val header = placeholders(player, headerText)
-            val footer = placeholders(player, footerText)
+            val header = DisplayText.render(player, headerText)
+            val footer = DisplayText.render(player, footerText)
             val previous = lastSent[player.uniqueId]
             if (previous?.player === player && previous.header == header && previous.footer == footer) return
 
@@ -84,17 +81,9 @@ open class TabHandle {
         }
     }
 
-    private fun placeholders(player: Player, text: String): String {
-        if ('%' !in text || !Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) return text
-        return org.bukkit.ChatColor.translateAlternateColorCodes('&', PlaceholderAPI.setPlaceholders(player, text))
-    }
-
     protected open fun sendTabPacket(player: Player, header: String, footer: String) {
-        val manager = ProtocolLibrary.getProtocolManager()
-        val packet = manager.createPacket(PacketType.Play.Server.PLAYER_LIST_HEADER_FOOTER)
-        packet.chatComponents.write(0, WrappedChatComponent.fromText(header))
-        packet.chatComponents.write(1, WrappedChatComponent.fromText(footer))
-        manager.sendServerPacket(player, packet)
+        val legacy = net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+        player.sendPlayerListHeaderAndFooter(legacy.deserialize(header), legacy.deserialize(footer))
     }
 
     private fun replaceVariables(lines: List<String>, variables: Map<String, String>): String {

@@ -69,7 +69,9 @@ public class AssembleBoard {
         if (kqc == null) {
             kqc = scoreboard.registerNewObjective("kqc", "dummy");
             kqc.setDisplaySlot(DisplaySlot.SIDEBAR);
-            kqc.setDisplayName(getAssemble().getAdapter().getTitle(Bukkit.getPlayer(getUuid())));
+            var viewer = Bukkit.getPlayer(getUuid());
+            String title = net.mizukilab.pit.util.chat.DisplayText.render(viewer, getAssemble().getAdapter().getTitle(viewer));
+            kqc.setDisplayName(title);
             return kqc;
         } else {
             return kqc;

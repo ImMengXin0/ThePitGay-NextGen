@@ -349,7 +349,7 @@ object NewConfiguration {
         scoreBoardAnimation = config.getList("scoreboard.animation", scoreBoardAnimation) as List<String>
         loadingBoardTips = config.getList("scoreboard.loading", loadingBoardTips) as List<String>
         bountyTickInterval = config.getInt("bounty.updateInterval", bountyTickInterval);
-        watermarks = config.getString("water-marks", watermarks) ?: watermarks
+        watermarks = net.mizukilab.pit.util.chat.CC.translate(config.getString("water-marks", watermarks) ?: watermarks)
         epicEventTitleAnimation = config.getList("title.event.epic.animation", epicEventTitleAnimation) as List<String>
 
         epicTitleUpdateInterval = config.getInt("title.event.epic.interval", epicTitleUpdateInterval)

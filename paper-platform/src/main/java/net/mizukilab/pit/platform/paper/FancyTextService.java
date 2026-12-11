@@ -64,7 +64,7 @@ public final class FancyTextService implements Listener, AutoCloseable {
         Objects.requireNonNull(lines, "lines");
         return lines.stream().map(line -> MiniMessage.miniMessage().serialize(
                 LegacyComponentSerializer.legacySection().deserialize(
-                        Objects.requireNonNullElse(line, "").replaceAll("(?i)&([0-9a-fk-orx])", "§$1"))))
+                        cn.mythicland.framework.bukkit.message.CC.translate(line))))
                 .toList();
     }
 

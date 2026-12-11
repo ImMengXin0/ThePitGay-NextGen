@@ -77,33 +77,9 @@ public class AssembleBoardEntry {
      * @param position of entry.
      */
     public void send(int position) {
-        if (this.text.length() > 16) {
-            String prefix = this.text.substring(0, 16);
-            String suffix;
-
-            if (prefix.charAt(15) == ChatColor.COLOR_CHAR) {
-                prefix = prefix.substring(0, 15);
-                suffix = this.text.substring(15);
-            } else if (prefix.charAt(14) == ChatColor.COLOR_CHAR) {
-                prefix = prefix.substring(0, 14);
-                suffix = this.text.substring(14);
-            } else {
-                if (ChatColor.getLastColors(prefix).equalsIgnoreCase(ChatColor.getLastColors(this.identifier))) {
-                    suffix = this.text.substring(16);
-                } else {
-                    suffix = ChatColor.getLastColors(prefix) + this.text.substring(16);
-                }
-            }
-
-            if (suffix.length() > 16) {
-                suffix = suffix.substring(0, 16);
-            }
-            setPrefixCheckEqual(team, prefix);
-            setSuffixCheckEqual(team, suffix);
-        } else {
-            setPrefixCheckEqual(team, text);
-            setSuffixCheckEqual(team, "");
-        }
+        // Modern Paper supports the complete RGB line; splitting at 16 would cut a §x sequence.
+        setPrefixCheckEqual(team, text);
+        setSuffixCheckEqual(team, "");
 
         Score score = this.board.getObjective().getScore(this.identifier);
         int score1 = score.getScore();

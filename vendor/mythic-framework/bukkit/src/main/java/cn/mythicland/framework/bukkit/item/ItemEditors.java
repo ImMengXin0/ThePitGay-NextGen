@@ -1,6 +1,7 @@
 package cn.mythicland.framework.bukkit.item;
 
-import org.bukkit.ChatColor;
+import cn.mythicland.framework.bukkit.message.CC;
+
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
@@ -176,7 +177,7 @@ public final class ItemEditors {
     }
 
     private static String color(String text) {
-        return text == null ? null : ChatColor.translateAlternateColorCodes('&', text);
+        return text == null ? null : CC.translate(text);
     }
 
     private static void applyUnbreakableMeta(ItemStack itemStack, boolean enabled) {

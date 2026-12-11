@@ -1,6 +1,7 @@
 package cn.mythicland.framework.menu;
 
-import org.bukkit.ChatColor;
+import cn.mythicland.framework.bukkit.message.CC;
+
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 
@@ -24,8 +25,8 @@ public abstract class AbstractMenu {
     }
 
     public final String resolveTitle(Player player) {
-        String title = ChatColor.translateAlternateColorCodes('&', this.buildTitle(player));
-        return title.length() <= 32 ? title : title.substring(0, 32);
+        String title = CC.translate(this.buildTitle(player));
+        return title;
     }
 
     public final Menu buildMenu(Player player) {

@@ -1,6 +1,7 @@
 package cn.mythicland.framework.menu;
 
-import org.bukkit.ChatColor;
+import cn.mythicland.framework.bukkit.message.CC;
+
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -103,7 +104,7 @@ public abstract class AbstractPaginatedMenu<T> extends AbstractMenu {
             ItemStack item = new ItemStack(Material.ARROW);
             if (item.getItemMeta() != null) {
                 ItemMeta meta = item.getItemMeta();
-                meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', next ? "&a下一页" : "&a上一页"));
+                meta.setDisplayName(CC.translate(next ? "&a下一页" : "&a上一页"));
                 item.setItemMeta(meta);
             }
             return item;

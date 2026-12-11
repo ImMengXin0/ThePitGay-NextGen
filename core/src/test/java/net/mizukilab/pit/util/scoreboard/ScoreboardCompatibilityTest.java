@@ -126,6 +126,13 @@ public class ScoreboardCompatibilityTest {
         when(player.getScoreboard()).thenReturn(real);
         AssembleBoard board=new AssembleBoard(player,assemble); boards.put(uuid,board);
         ticker.run(); assertEquals(3,real.getTeams().size());
+        String row = "渐变长行0123456789🌟末尾";
+        lines.set(List.of("<gradient:#00bafe:#ae00fe>" + row + "</gradient>"));
+        ticker.run();
+        var prefix = real.getTeams().iterator().next().prefix();
+        assertEquals(row, net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(prefix));
+        String json = net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().serialize(prefix).toLowerCase(Locale.ROOT);
+        assertTrue(json, json.contains("#00bafe") && json.contains("#ae00fe"));
         lines.set(List.of()); ticker.run();
         assertTrue(real.getTeams().isEmpty()); assertTrue(board.getEntries().isEmpty());
     }

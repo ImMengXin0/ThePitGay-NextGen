@@ -1,5 +1,7 @@
 package net.mizukilab.pit.util.item;
 
+import net.mizukilab.pit.util.chat.CC;
+
 /**
  * @Author: EmptyIrony
  * @Date: 2021/1/1 1:04
@@ -88,7 +90,7 @@ public class ItemBuilder {
 
     public ItemBuilder name(String name) {
         ItemMeta meta = this.is.getItemMeta();
-        meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', name));
+        meta.setDisplayName(CC.translate(name));
         this.is.setItemMeta(meta);
         return this;
     }
@@ -155,7 +157,7 @@ public class ItemBuilder {
             lore = new ObjectArrayList<>(2);
         }
 
-        lore.add(ChatColor.translateAlternateColorCodes('&', name));
+        lore.add(CC.translate(name));
         meta.setLore(lore);
         this.is.setItemMeta(meta);
         return this;
@@ -166,7 +168,7 @@ public class ItemBuilder {
         ItemMeta meta = this.is.getItemMeta();
 
         for (String string : lore) {
-            toSet.add(ChatColor.translateAlternateColorCodes('&', string));
+            toSet.add(CC.translate(string));
         }
 
         meta.setLore(toSet);
@@ -192,7 +194,7 @@ public class ItemBuilder {
         ItemMeta meta = this.is.getItemMeta();
 
         for (String string : lore) {
-            toSet.add(ChatColor.translateAlternateColorCodes('&', string));
+            toSet.add(CC.translate(string));
         }
 
         meta.setLore(toSet);

@@ -111,7 +111,10 @@ repositories {
     maven("https://repo.inventivetalent.org/content/groups/public/")
     maven("https://jitpack.io")
     maven("https://repo.rosewooddev.io/repository/public/")
-    maven("https://repo.extendedclip.com/content/repositories/placeholderapi/")
+    exclusiveContent {
+        forRepository { maven("https://repo.extendedclip.com/releases/") }
+        filter { includeModule("me.clip", "placeholderapi") }
+    }
 }
 val gitVersion = rootProject.extra["gitVersionString"].toString()
 
@@ -206,6 +209,20 @@ dependencies {
     compileOnly(libs.luckperms)
     compileOnly(libs.playerpoints)
     add(paperLibraries.name, kotlin("reflect"))
+}
+// Optional contract check against an administrator-supplied game-server backend JAR.
+// Only the test classpath changes; neither the plugin nor its dependencies are packaged.
+providers.gradleProperty("mistralLobbyBackendTestJar").orNull?.let { path ->
+    require(file(path).isFile) { "Missing MistralLobby backend test JAR: $path" }
+    dependencies.add("testImplementation", files(path))
+    // PAPI publishes an API JAR without these runtime types used by its registry.
+    dependencies.add("testRuntimeOnly", "org.bstats:bstats-bukkit:3.0.1")
+    for (module in listOf("adventure-platform-api", "adventure-platform-bukkit")) {
+        dependencies.add("testRuntimeOnly", "net.kyori:$module:4.3.2") {
+            (this as ExternalModuleDependency).isTransitive = false
+        }
+    }
+    sourceSets.test.get().java.srcDir("src/mistralTest/java")
 }
 sourceSets.test {
     compileClasspath += configurations.compileClasspath.get()

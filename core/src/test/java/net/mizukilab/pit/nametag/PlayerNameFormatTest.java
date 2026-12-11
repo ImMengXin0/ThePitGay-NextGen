@@ -76,6 +76,16 @@ public class PlayerNameFormatTest {
         assertEquals("§7[4] Alias %player_ping%", PlayerNameFormat.render("{level} {name} %player_ping%", player, profile, "", ""));
         papi.verifyNoInteractions();
     }
+    @Test public void networkNameIsUsedUnlessPitHasALocalDisguise() {
+        when(plugins.isPluginEnabled("PlaceholderAPI")).thenReturn(true);
+        when(plugins.isPluginEnabled("MistralLobbyBackend")).thenReturn(true);
+        papi.when(() -> PlaceholderAPI.setPlaceholders(player, "%nick_name%")).thenReturn("<gradient:#ff0000:#0000ff>星河</gradient>");
+        String shown = PlayerNameFormat.render("{name}", player, profile, "", "");
+        assertTrue(shown.contains("§x"));
+        assertEquals("星河", net.mizukilab.pit.util.chat.CC.stripColor(shown));
+        when(profile.isNicked()).thenReturn(true); when(profile.getNickName()).thenReturn("PitAlias");
+        assertEquals("PitAlias", PlayerNameFormat.render("{name}", player, profile, "", ""));
+    }
     @Test public void disablingRestoresOwnedTabNamesAndClearsNametagDecoration() {
         PlayerNameFormat.apply("200", player, profile, "prefix ", " suffix");
         config.setPlayerListEnabled(false); config.setNametagEnabled(false);

@@ -1,10 +1,11 @@
 package cn.mythicland.framework.bukkit.bossbar;
 
+import cn.mythicland.framework.bukkit.message.CC;
+
 import cn.mythicland.framework.bukkit.ListenerComponent;
 import cn.mythicland.framework.component.InjectComponent;
 import cn.mythicland.framework.component.ManagedLifecycle;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -34,7 +35,7 @@ public final class BukkitWitherBossBarService implements BossBarService, Listene
             if (!player.isOnline()) return;
             BossBar bar = bars.computeIfAbsent(player.getUniqueId(), id ->
                     Bukkit.createBossBar("", BarColor.PURPLE, BarStyle.SOLID));
-            bar.setTitle(ChatColor.translateAlternateColorCodes('&', title));
+            bar.setTitle(CC.translate(title));
             bar.setProgress(Math.clamp(progress, 0.0, 1.0));
             bar.addPlayer(player);
             bar.setVisible(true);

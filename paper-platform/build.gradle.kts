@@ -17,6 +17,7 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":mythic-framework-bukkit"))
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
     compileOnly("maven.modrinth:fancynpcs:2.9.2")
     compileOnly("maven.modrinth:fancyholograms:2.10.1")

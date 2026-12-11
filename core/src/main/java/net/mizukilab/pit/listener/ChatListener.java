@@ -3,7 +3,7 @@ package net.mizukilab.pit.listener;
 import cn.charlotte.pit.ThePit;
 import cn.charlotte.pit.data.PlayerProfile;
 import cn.charlotte.pit.events.genesis.GenesisTeam;
-import me.clip.placeholderapi.PlaceholderAPI;
+import net.mizukilab.pit.util.chat.ConfigChatFormat;
 import net.mizukilab.pit.config.NewConfiguration;
 import net.mizukilab.pit.parm.AutoRegister;
 import net.mizukilab.pit.util.FuncsKt;
@@ -73,13 +73,7 @@ public class ChatListener implements Listener {
         profile.setLastActionTimestamp(System.currentTimeMillis());
 
         cooldown.put(player.getUniqueId(), new Cooldown(3, TimeUnit.SECONDS));
-        if (NewConfiguration.INSTANCE.getCustomChatFormatEnable()) {
-            event.setFormat(CC.translate(PlaceholderAPI
-                    .setPlaceholders(player, NewConfiguration.INSTANCE.getCustomChatFormat()
-                            .replace("%s", "$s"))
-                    .replace("$s", "%s")
-            ));
-        } else {
+        if (!NewConfiguration.INSTANCE.getCustomChatFormatEnable()) {
             if ("&7".equalsIgnoreCase(rank)) {
                 event.setFormat(CC.translate(tag
                         + (profile.isSupporter() && profile.getPlayerOption().isSupporterStarDisplay() && !profile.isNicked() ? " &e✬ " : " ")
@@ -96,6 +90,16 @@ public class ChatListener implements Listener {
                         + (player.hasPermission("thepit.admin") ? CC.translate("%s") : "%s")));
             }
         }
+    }
+
+    // Decorate the configured chat body after normal filters have processed the original message.
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
+    public void formatConfiguredChat(AsyncPlayerChatEvent event) {
+        if (!NewConfiguration.INSTANCE.getCustomChatFormatEnable()) return;
+        ConfigChatFormat.Result formatted = ConfigChatFormat.render(event.getPlayer(),
+                NewConfiguration.INSTANCE.getCustomChatFormat(), event.getMessage());
+        event.setFormat(formatted.format());
+        if (!formatted.message().equals(event.getMessage())) event.setMessage(formatted.message());
     }
 
     private static boolean processChatCooldown(AsyncPlayerChatEvent event, Player player) {

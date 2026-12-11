@@ -1,9 +1,8 @@
 package net.mizukilab.pit.nametag;
 
 import cn.charlotte.pit.data.PlayerProfile;
-import me.clip.placeholderapi.PlaceholderAPI;
+import net.mizukilab.pit.util.chat.DisplayText;
 import net.mizukilab.pit.config.TabConfiguration;
-import net.mizukilab.pit.util.chat.CC;
 import net.mizukilab.pit.util.nametag.BufferedNametag;
 import net.mizukilab.pit.util.rank.RankUtil;
 import org.bukkit.Bukkit;
@@ -16,14 +15,17 @@ public final class PlayerNameFormat {
 
     public static String render(String format, Player target, PlayerProfile profile, String prefix, String suffix) {
         String name = profile.isNicked() && profile.getNickName() != null ? profile.getNickName() : target.getName();
+        boolean networkName = format.contains("{name}") && !profile.isNicked()
+                && (Bukkit.getPluginManager().isPluginEnabled("MistralLobbyBackend")
+                || Bukkit.getPluginManager().isPluginEnabled("MistralLobbyLoader")
+                || Bukkit.getPluginManager().isPluginEnabled("MistralLobby"));
         String result = format.replace("{prefix}", prefix).replace("{suffix}", suffix)
-                .replace("{name}", name);
+                .replace("{name}", networkName ? "%nick_name%" : name);
         if (result.contains("{level}")) result = result.replace("{level}", profile.getFormattedLevelTagTabSpec());
         if (result.contains("{rank-color}")) result = result.replace("{rank-color}", RankUtil.getPlayerRankColor(target.getUniqueId()));
-        if (result.contains("%") && Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            result = PlaceholderAPI.setPlaceholders(target, result);
-        }
-        return CC.translate(result);
+        result = DisplayText.expand(target, result);
+        if (networkName) result = result.replace("%nick_name%", name);
+        return net.mizukilab.pit.util.chat.CC.translate(result);
     }
 
     public static BufferedNametag apply(String group, Player target, PlayerProfile profile, String prefix, String suffix) {

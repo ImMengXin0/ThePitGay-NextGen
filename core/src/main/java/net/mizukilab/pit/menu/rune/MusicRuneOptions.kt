@@ -1,5 +1,7 @@
 package cn.charlotte.pit.menu.rune
 
+import net.mizukilab.pit.util.chat.CC
+
 import cn.charlotte.pit.ThePit
 import net.mizukilab.pit.enchantment.AbstractEnchantment
 import net.mizukilab.pit.enchantment.rarity.EnchantmentRarity
@@ -9,7 +11,7 @@ import org.bukkit.ChatColor
 /** Resolve the active implementation, including late Addon/Repair registrations. */
 object MusicRuneOptions {
     private fun label(enchantment: AbstractEnchantment): String =
-        ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', enchantment.enchantName)) ?: ""
+        ChatColor.stripColor(CC.translate(enchantment.enchantName)) ?: ""
 
     fun isMusic(enchantment: AbstractEnchantment): Boolean = label(enchantment).startsWith("DJ #")
 

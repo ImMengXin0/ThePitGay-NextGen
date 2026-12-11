@@ -1,6 +1,6 @@
 package cn.mythicland.framework.bukkit.command;
 
-import cn.mythicland.framework.text.TextUtil;
+import cn.mythicland.framework.bukkit.message.CC;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -10,7 +10,7 @@ public final class CommandFeedback {
 
     public static void send(CommandSender sender, String message) {
         if (sender == null || message == null || message.isEmpty()) return;
-        sender.sendMessage(TextUtil.translate(message));
+        sender.sendMessage(CC.translate(message));
     }
 
     public static void send(Player player, String message) {

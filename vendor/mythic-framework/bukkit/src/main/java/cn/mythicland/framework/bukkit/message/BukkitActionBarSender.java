@@ -7,6 +7,6 @@ public final class BukkitActionBarSender {
     public void send(Player player, String message) {
         if (player == null || message == null) return;
         player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(
-                org.bukkit.ChatColor.translateAlternateColorCodes('&', message)));
+                CC.translate(message)));
     }
 }
