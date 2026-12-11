@@ -42,7 +42,10 @@ public class Scoreboard implements AssembleAdapter {
 
     @Override
     public void beginUpdate() {
-        commonFrame.set(new CommonFrame());
+        CommonFrame frame = new CommonFrame();
+        frame.title = titleAnimation.advance(NewConfiguration.INSTANCE.getScoreBoardAnimation(),
+                System.nanoTime(), NewConfiguration.INSTANCE.getMaxScoreboardAnimationInterval());
+        commonFrame.set(frame);
         rageFrame.remove();
         IEpicEvent event = ThePit.getInstance().getEventFactory().getActiveEpicEvent();
         if (event instanceof RagePitEvent rage && rage.isActive()) {
@@ -61,37 +64,13 @@ public class Scoreboard implements AssembleAdapter {
     private final DecimalFormat numFormatTwo = new DecimalFormat("0.00");
     private final DecimalFormat df = new DecimalFormat(",###,###,###,###");
 
-    private long lastAnimationTime = 0;
-    private int animationTick = 0;
-    private long animationStartTime = System.currentTimeMillis();
+    private final ScoreboardTitleAnimation titleAnimation = new ScoreboardTitleAnimation(System.nanoTime());
 
     @Override
     public String getTitle(Player player) {
         CommonFrame frame = commonFrame.get();
-        if (frame == null) return currentTitle();
-        if (frame.title == null) frame.title = currentTitle();
-        return frame.title;
+        return frame != null ? frame.title : titleAnimation.current(NewConfiguration.INSTANCE.getScoreBoardAnimation());
     }
-
-    private String currentTitle() {
-        List<String> title = NewConfiguration.INSTANCE.getScoreBoardAnimation();
-        long currentTime = System.currentTimeMillis();
-        if (title == null || title.isEmpty()) return "&e&lTHE PIT";
-        long animationInterval = Math.max(1, NewConfiguration.INSTANCE.getMaxScoreboardAnimationInterval());
-        long timeSinceStart = currentTime - animationStartTime;
-        int totalFrames = title.size();
-        int currentFrame = (int) ((timeSinceStart / animationInterval) % totalFrames);
-        if (currentTime - lastAnimationTime >= animationInterval) {
-            animationTick = currentFrame;
-            lastAnimationTime = currentTime;
-            if (timeSinceStart > Long.MAX_VALUE / 2) {
-                animationStartTime = currentTime;
-            }
-        }
-        int safeIndex = Math.max(0, Math.min(animationTick, totalFrames - 1));
-        return title.get(safeIndex);
-    }
-
 
     private String currentDate(long now) {
         CommonFrame frame = commonFrame.get();

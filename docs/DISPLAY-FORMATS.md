@@ -12,6 +12,8 @@
 
 菜单名、物品名和 lore、标题、动作栏、Boss 栏及聊天提示通过同一套颜色规则显示。世界名、坐标、权限、命令、日期格式、数据库连接、皮肤签名等作为程序数据原样读取。
 
+计分板标题每帧的最短间隔由 `custom.yml` 的顶层键 `scoreboard-animation-interval` 控制，默认 `125` 毫秒。到期后的首次服务器刷新切换一帧，卡顿时不会补跳。已有配置会保留原值；若此前是 `80`，改为 `125` 后执行 `/pit reload`。
+
 ## MistralLobby
 
 High 子服安装 PlaceholderAPI 和 `MistralLobbyBackend` 并完成后端资料同步；大厅本身启用昵称模块时也可提供相同变量。`%nick_name%` 是昵称，`%nick_prefix%` / `%nick_suffix%` 是前后缀，`%nick_display%` 是已拼好的显示名；`%mistralprofile_…%` 是后端提供的另一组名称。支持后端提供的其他字段，例如 `%nick_hasnick%` 和 `%nick_nick_temporary%`。普通版只能使用同服、兼容 1.8 的 PAPI 扩展提供的变量；目标为 1.21.11 的 MistralLobbyBackend 不可直接装到 1.8。

@@ -40,7 +40,8 @@ object NewConfiguration {
     var customChatFormat = "%pit_level_tag_roman% %s&f: %s"
     var alwaysT2Enchant = true
     var scoreboardShowtime = true
-    var scoreboardAnimationInterval = 80
+    private const val DEFAULT_SCOREBOARD_ANIMATION_INTERVAL_MS = 125
+    var scoreboardAnimationInterval = DEFAULT_SCOREBOARD_ANIMATION_INTERVAL_MS
     var prestige = 35;
 
     var pitSupportPermission = "pit.vip"
@@ -252,7 +253,7 @@ object NewConfiguration {
         removeSupportWhenNoPermission = config.getBoolean("removeSupportWhenNoPermission", false)
 
         scoreboardShowtime = config.getBoolean("scoreboard-showtime")
-        scoreboardAnimationInterval = config.getInt("scoreboard-animation-interval", 80)
+        scoreboardAnimationInterval = config.getInt("scoreboard-animation-interval", DEFAULT_SCOREBOARD_ANIMATION_INTERVAL_MS)
 
         mythicChance.clear()
         config.getConfigurationSection("mythicDropChance")!!.let {
@@ -566,7 +567,7 @@ object NewConfiguration {
         "mythicDropChance.vip2.value" to 0.02,
 
         "punch_y" to 4.0,
-        "scoreboard-animation-interval" to 80,
+        "scoreboard-animation-interval" to DEFAULT_SCOREBOARD_ANIMATION_INTERVAL_MS,
     ) + generateRateDefaults()
 
     private fun generateRateDefaults(): Map<String, Any> {

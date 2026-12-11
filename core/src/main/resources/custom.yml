@@ -55,6 +55,8 @@ title:
         - '&5&l大型事件! '
         - '&d&l大型事件! '
       interval: 10
+# 侧边计分板标题每帧的最短间隔（毫秒，50–500），在到期后的服务器 tick 切换。
+scoreboard-animation-interval: 125
 scoreboard:
   animation:
     - '&f&l神&5&l话&5&l天&5&l坑'
