@@ -7,4 +7,4 @@ api-version: 1.8
 main: cn.charlotte.pit.ThePit
 load: POSTWORLD
 depend: [ LuckPerms, ProtocolLib ]
-softdepend: [ PlayerPoints, WorldEdit, FastAsyncWorldEdit, NPCView ]
+softdepend: [ PlayerPoints, WorldEdit, FastAsyncWorldEdit, PlaceholderAPI, NPCView ]

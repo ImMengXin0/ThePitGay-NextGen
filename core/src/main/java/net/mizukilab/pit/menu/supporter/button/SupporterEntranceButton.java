@@ -8,6 +8,7 @@ import net.mizukilab.pit.impl.PlayerPointsAPI;
 import net.mizukilab.pit.medal.impl.challenge.hidden.SupporterMedal;
 import net.mizukilab.pit.menu.supporter.SupporterMenu;
 import net.mizukilab.pit.util.chat.CC;
+import net.mizukilab.pit.util.chat.DisplayText;
 import net.mizukilab.pit.util.item.ItemBuilder;
 import net.mizukilab.pit.util.menu.Button;
 import net.mizukilab.pit.util.menu.menus.ConfirmMenu;
@@ -54,8 +55,8 @@ public class SupporterEntranceButton extends Button {
             if (profile.isSupporter()) {
                 lines.add("&a&l感谢您的购买!");
             } else {
-                lines.add("&7价格: &d" + price + " " + NewConfiguration.INSTANCE.getPriceName()); //remember to edit the price
-                lines.add("&7你目前持有: &d" + pointsAPI.getPoints(player) + " " + NewConfiguration.INSTANCE.getPriceName());
+                lines.add("&7价格: &d" + price + " " + DisplayText.render(player, NewConfiguration.INSTANCE.getPriceName())); //remember to edit the price
+                lines.add("&7你目前持有: &d" + pointsAPI.getPoints(player) + " " + DisplayText.render(player, NewConfiguration.INSTANCE.getPriceName()));
                 lines.add(" ");
                 lines.add("&8当会员权益增加新内容时,");
                 lines.add("&8已购买的用户会自动获得新的会员权益.");
@@ -64,7 +65,7 @@ public class SupporterEntranceButton extends Button {
             if (profile.isSupporter()) {
                 lines.add("&e点击调整相关设定!");
             } else {
-                lines.add((pointsAPI.hasPoints(player, price) ? "&a点击购买!" : "&c您没有足够的" + NewConfiguration.INSTANCE.getPriceName() + "!")); //check if player have enough points
+                lines.add((pointsAPI.hasPoints(player, price) ? "&a点击购买!" : "&c您没有足够的" + DisplayText.render(player, NewConfiguration.INSTANCE.getPriceName()) + "!")); //check if player have enough points
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -98,7 +99,7 @@ public class SupporterEntranceButton extends Button {
                 if (!haveEnoughPoints) { //do nothing if player have not enough points
                     return;
                 }
-                new ConfirmMenu("确认购买: 天坑乱斗会员 (" + price + " " + NewConfiguration.INSTANCE.getPriceName() + ")", confirm -> {
+                new ConfirmMenu("确认购买: 天坑乱斗会员 (" + price + " " + DisplayText.render(player, NewConfiguration.INSTANCE.getPriceName()) + ")", confirm -> {
                     if (confirm) {
                         //remove player's points
                         pointsAPI.costPoints(player, price);
@@ -110,7 +111,7 @@ public class SupporterEntranceButton extends Button {
                 }, true, 5).openMenu(player);
             } catch (Exception e) {
                 e.printStackTrace();
-                player.sendMessage(CC.translate("&c获取" + NewConfiguration.INSTANCE.getPriceName() + "信息失败,请重试!"));
+                player.sendMessage(CC.translate("&c获取" + DisplayText.render(player, NewConfiguration.INSTANCE.getPriceName()) + "信息失败,请重试!"));
             }
         }
     }

@@ -125,7 +125,7 @@ public class RankUtil {
         return getNameColor(uuid) + getPlayerName(uuid);
     }
 
-    public final static String CONSTANT_BOT_NAME = ThePit.getInstance().getGlobalConfig().getBotName();
+    public final static String CONSTANT_BOT_NAME = net.mizukilab.pit.util.chat.CC.translate(ThePit.getInstance().getGlobalConfig().getBotName());
 
     public static String getNameFormatWithPrefix(UUID uuid) {
         PlayerProfile bot = net.mizukilab.pit.npc.MythicBotCombat.profile(uuid);

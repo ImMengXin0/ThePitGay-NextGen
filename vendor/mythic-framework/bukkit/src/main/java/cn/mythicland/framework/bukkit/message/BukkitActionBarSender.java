@@ -1,7 +1,6 @@
 package cn.mythicland.framework.bukkit.message;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Constructor;
@@ -27,7 +26,7 @@ public final class BukkitActionBarSender {
             Object connection = entityPlayerClass.getField("playerConnection").get(entityPlayer);
             Object component = chatSerializerClass.getMethod("a", String.class).invoke(
                     null,
-                    "{\"text\":\"" + this.escapeJson(ChatColor.translateAlternateColorCodes('&', message)) + "\"}"
+                    "{\"text\":\"" + this.escapeJson(CC.translate(message)) + "\"}"
             );
             Constructor<?> packetConstructor = packetType.getConstructor(chatComponentType, byte.class);
             Object packet = packetConstructor.newInstance(component, (byte) 2);

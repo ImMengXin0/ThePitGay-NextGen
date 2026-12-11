@@ -138,6 +138,8 @@ public class NametagBoard {
             String prefix = bufferedNametag.getPrefix() != null ? bufferedNametag.getPrefix() : ChatColor.RESET.toString();
             String suffix = bufferedNametag.getSuffix() != null ? bufferedNametag.getSuffix() : ChatColor.RESET.toString();
 
+            prefix = net.mizukilab.pit.util.chat.CC.limitLegacy(prefix, 16);
+            suffix = net.mizukilab.pit.util.chat.CC.limitLegacy(suffix, 16);
             if (!prefix.equals(team.getPrefix())) team.setPrefix(prefix);
             if (!suffix.equals(team.getSuffix())) team.setSuffix(suffix);
 

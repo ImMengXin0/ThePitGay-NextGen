@@ -1,10 +1,11 @@
 package cn.mythicland.framework.bukkit.bossbar;
 
+import cn.mythicland.framework.bukkit.message.CC;
+
 import cn.mythicland.framework.bukkit.ListenerComponent;
 import cn.mythicland.framework.component.InjectComponent;
 import cn.mythicland.framework.component.ManagedLifecycle;
 import net.minecraft.server.v1_8_R3.*;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -143,7 +144,7 @@ public final class BukkitWitherBossBarService implements BossBarService, Listene
         private void update(String title, double progress) {
             Relocation relocation = this.relocateIfNeeded();
             float health = (float) cn.mythicland.framework.math.Clamps.clamp(300.0D * progress, 0.0D, 300.0D);
-            String translatedTitle = ChatColor.translateAlternateColorCodes('&', title);
+            String translatedTitle = CC.translate(title);
             if (relocation == Relocation.NONE
                     && translatedTitle.equals(this.lastTitle)
                     && Float.compare(health, this.lastHealth) == 0) return;

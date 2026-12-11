@@ -1,7 +1,6 @@
 package cn.mythicland.framework.bukkit.message;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Constructor;
@@ -53,7 +52,7 @@ public final class BukkitTitleSender {
             if (subtitle != null) {
                 Object subtitlePacket = titleConstructor.newInstance(
                         this.enumConstant(titleActionClass, "SUBTITLE"),
-                        chatComponentConstructor.newInstance(ChatColor.translateAlternateColorCodes('&', subtitle)),
+                        chatComponentConstructor.newInstance(CC.translate(subtitle)),
                         fadeIn,
                         stay,
                         fadeOut
@@ -63,7 +62,7 @@ public final class BukkitTitleSender {
             if (title != null) {
                 Object titlePacket = titleConstructor.newInstance(
                         this.enumConstant(titleActionClass, "TITLE"),
-                        chatComponentConstructor.newInstance(ChatColor.translateAlternateColorCodes('&', title)),
+                        chatComponentConstructor.newInstance(CC.translate(title)),
                         fadeIn,
                         stay,
                         fadeOut

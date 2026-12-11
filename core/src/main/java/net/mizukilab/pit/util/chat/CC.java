@@ -61,7 +61,7 @@ public class CC {
     public static final String SB_BAR;
     private static final Gson gson = new Gson();
     private static final String SECTOR_SYMBOL = "§";
-    private static final String ALL_PATTERN = "[0-9A-FK-ORa-fk-or]";
+    private static final String ALL_PATTERN = "[0-9A-FK-ORXa-fk-orx]";
     private static final Pattern VANILLA_PATTERN = Pattern.compile(SECTOR_SYMBOL + "+(" + ALL_PATTERN + ")");
     private static final Map<String, ChatColor> MAP = new HashMap<>();
 
@@ -172,15 +172,19 @@ public class CC {
         return "FAILED";
     }
 
+    public static String limitLegacy(String text, int limit) {
+        return cn.mythicland.framework.bukkit.message.CC.limitLegacy(text, limit);
+    }
+
     public static String translate(String in) {
-        return ChatColor.translateAlternateColorCodes('&', in);
+        return cn.mythicland.framework.bukkit.message.CC.translate(in);
     }
 
     public static List<String> translate(List<String> lines) {
         List<String> toReturn = new ObjectArrayList<>(lines.size());
 
         for (String line : lines) {
-            toReturn.add(ChatColor.translateAlternateColorCodes('&', line));
+            toReturn.add(translate(line));
         }
 
         return toReturn;
@@ -191,7 +195,7 @@ public class CC {
 
         for (String line : lines) {
             if (line != null) {
-                toReturn.add(ChatColor.translateAlternateColorCodes('&', line));
+                toReturn.add(translate(line));
             }
         }
 

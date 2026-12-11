@@ -73,15 +73,20 @@ public class TabPerformanceTest {
     @Test
     public void personalPlaceholdersAreRefreshedEvenWhenCommonFrameDoesNotChange() throws Exception {
         Player first = player(UUID.randomUUID()), second = player(UUID.randomUUID());
-        TabConfiguration.INSTANCE.setPart(List.of("%pit_boost%"));
-        papi.when(() -> PlaceholderAPI.setPlaceholders(first, "%pit_boost%")).thenReturn("first", "updated");
-        papi.when(() -> PlaceholderAPI.setPlaceholders(second, "%pit_boost%")).thenReturn("second");
-        update.invoke(tab, List.of(first, second));
-        update.invoke(tab, List.of(first, second));
-        assertEquals(2, tab.count(first));
-        assertEquals(1, tab.count(second));
-        assertEquals("updated", tab.sent.get(2).footer());
-        assertEquals("second", tab.sent.get(1).footer());
+        try (var bukkit = mockStatic(Bukkit.class)) {
+            var plugins = mock(org.bukkit.plugin.PluginManager.class);
+            bukkit.when(Bukkit::getPluginManager).thenReturn(plugins);
+            when(plugins.isPluginEnabled("PlaceholderAPI")).thenReturn(true);
+            TabConfiguration.INSTANCE.setPart(List.of("%pit_boost%"));
+            papi.when(() -> PlaceholderAPI.setPlaceholders(first, "%pit_boost%")).thenReturn("first", "updated");
+            papi.when(() -> PlaceholderAPI.setPlaceholders(second, "%pit_boost%")).thenReturn("second");
+            update.invoke(tab, List.of(first, second));
+            update.invoke(tab, List.of(first, second));
+            assertEquals(2, tab.count(first));
+            assertEquals(1, tab.count(second));
+            assertEquals("updated", tab.sent.get(2).footer());
+            assertEquals("second", tab.sent.get(1).footer());
+        }
     }
 
     @Test

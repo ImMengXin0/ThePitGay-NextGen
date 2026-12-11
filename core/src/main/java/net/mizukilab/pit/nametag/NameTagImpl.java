@@ -152,10 +152,6 @@ public class NameTagImpl implements NametagAdapter {
                     suffix.append(" ");
                 }
             }
-            if (displayName.length() > 16) {
-                displayName = displayName.substring(0, 15);
-
-            }
 
             tags.add(new BufferedNametag(
                     i + "",

@@ -4,7 +4,7 @@ import cn.charlotte.pit.ThePit
 import com.comphenix.protocol.PacketType
 import com.comphenix.protocol.ProtocolLibrary
 import com.comphenix.protocol.wrappers.WrappedChatComponent
-import me.clip.placeholderapi.PlaceholderAPI
+import net.mizukilab.pit.util.chat.DisplayText
 import net.mizukilab.pit.config.TabConfiguration.animation
 import net.mizukilab.pit.config.TabConfiguration.delay
 import net.mizukilab.pit.config.TabConfiguration.head
@@ -57,8 +57,8 @@ open class TabHandle {
             }
         }
         // Only animation and common formatting are shared. PAPI remains per player.
-        val headerText = replaceVariables(head, currentValues).replace("&", "§").replace("/s", "§r")
-        val footerText = replaceVariables(part, currentValues).replace("&", "§").replace("/s", "§r")
+        val headerText = replaceVariables(head, currentValues).replace("/s", "§r")
+        val footerText = replaceVariables(part, currentValues).replace("/s", "§r")
         for (player in players) {
             updatePlayerTabList(player, headerText, footerText)
         }
@@ -66,8 +66,8 @@ open class TabHandle {
 
     private fun updatePlayerTabList(player: Player, headerText: String, footerText: String) {
         try {
-            val header = if ('%' in headerText) PlaceholderAPI.setPlaceholders(player, headerText) else headerText
-            val footer = if ('%' in footerText) PlaceholderAPI.setPlaceholders(player, footerText) else footerText
+            val header = DisplayText.render(player, headerText)
+            val footer = DisplayText.render(player, footerText)
             val previous = lastSent[player.uniqueId]
             if (previous?.player === player && previous.header == header && previous.footer == footer) return
 

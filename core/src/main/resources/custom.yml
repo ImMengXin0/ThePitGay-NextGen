@@ -27,6 +27,8 @@ mm-listener:
   mm_mob_a:
     xp-provide: 10-100
     coins-provide: 10-100
+# 显示文本支持 &#RRGGBB 和 <gradient:#ff88bb:#88ddff>文字</gradient>。
+# 安装网络昵称扩展后，聊天格式可用 %nick_display%；%2$s 表示玩家发言。
 custom-chat-format:
   enable: false
   format: '%pit_genesis_tag%%pit_level_tag_roman% %s&f: %s'
