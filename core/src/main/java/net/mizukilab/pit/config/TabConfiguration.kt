@@ -87,9 +87,11 @@ object TabConfiguration {
         delay = config.getInt("delay")
         playerListEnabled = config.getBoolean("player-list.enabled")
         playerListFormat = config.getString("player-list.format", "{prefix}{name}{suffix}")!!
-        nametagEnabled = config.getBoolean("nametag.enabled")
-        nametagPrefix = config.getString("nametag.prefix", "{prefix}")!!
-        nametagSuffix = config.getString("nametag.suffix", "{suffix}")!!
+        val plugin = ThePit.getInstance()
+        val tags = net.mizukilab.pit.config.NametagConfig.load(plugin, config)
+        nametagEnabled = tags.getBoolean("enabled")
+        nametagPrefix = tags.getString("tagprefix", "{prefix}")!!
+        nametagSuffix = tags.getString("tagsuffix", "{suffix}")!!
         animation.clear()
         (config.getConfigurationSection("animation") ?: config.createSection("animation")).getKeys(false).forEach {
             animation[it] = this.config.getStringList("animation.${it}")
@@ -113,9 +115,6 @@ object TabConfiguration {
         "delay" to delay,
         "player-list.enabled" to true,
         "player-list.format" to "{prefix}{name}{suffix}",
-        "nametag.enabled" to true,
-        "nametag.prefix" to "{prefix}",
-        "nametag.suffix" to "{suffix}",
         "animation.title" to title,
         "animation.harrys" to harrys,
         "head" to head,

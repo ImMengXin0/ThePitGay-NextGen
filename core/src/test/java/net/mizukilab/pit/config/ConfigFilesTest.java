@@ -40,6 +40,24 @@ public class ConfigFilesTest {
         ConfigFiles.load(plugin, file, "custom.yml");
         assertEquals(once, Files.readString(file.toPath()));
     }
+    @Test public void tagFileMigratesOnceAndPreservesFalseEmptyAndPlaceholders() throws Exception {
+        resource("tag.yml", "enabled: true\ntagprefix: default\ntagsuffix: default\n");
+        var tab = folder.newFile("tab.yml");
+        Files.writeString(tab.toPath(), "nametag:\n  enabled: false\n  prefix: '%luckperms_prefix% ' \n  suffix: ''\n");
+        NametagConfig.load(plugin, YamlConfiguration.loadConfiguration(tab));
+        var target = new File(folder.getRoot(), "tag.yml");
+        var tags = YamlConfiguration.loadConfiguration(target);
+        assertFalse(tags.getBoolean("enabled"));
+        assertEquals("%luckperms_prefix% ", tags.getString("tagprefix"));
+        assertEquals("", tags.getString("tagsuffix"));
+        tags.set("tagprefix", "%pit_level_tag_roman% ");
+        tags.save(target);
+        Files.writeString(tab.toPath(), "nametag:\n  enabled: true\n  prefix: changed\n  suffix: changed\n");
+        var reloaded = NametagConfig.load(plugin, YamlConfiguration.loadConfiguration(tab));
+        assertEquals("%pit_level_tag_roman% ", reloaded.getString("tagprefix"));
+        assertFalse(reloaded.getBoolean("enabled"));
+        assertEquals("", reloaded.getString("tagsuffix"));
+    }
     @Test public void malformedYamlAndSectionConflictsNeverOverwriteFiles() throws Exception {
         resource("config.yml", "service:\n  host: localhost\n");
         var file = folder.newFile("config.yml");

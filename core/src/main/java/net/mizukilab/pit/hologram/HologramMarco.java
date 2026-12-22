@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import lombok.Data;
 import lombok.Getter;
 import net.mizukilab.pit.util.chat.CC;
+import net.mizukilab.pit.util.LzScheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -29,7 +30,7 @@ public class HologramMarco implements Listener {
 
     @EventHandler
     public void onLoad(PitProfileLoadedEvent event) {
-        ThePit.getInstance().getSingleAsyncScheduler().enqueueTask(() -> {
+        LzScheduler.ensureMain(() -> {
             Player player = Bukkit.getPlayer(event.getPlayerProfile().getPlayerUuid());
             if (player != null && player.isOnline()) {
                 PlayerHologram playerHologram = holograms.computeIfAbsent(player.getUniqueId(), i ->  new PlayerHologram(new LinkedList<>()));
@@ -48,8 +49,9 @@ public class HologramMarco implements Listener {
 
     private void handleHologramCreate(Player player, PlayerHologram playerHologram, AbstractHologram hologram) {
         LinkedList<Hologram> holograms = new LinkedList<>();
-        for (int i = 0; i < hologram.getText(player).size(); i++) {
-            String text = hologram.getText(player).get(i);
+        List<String> lines = hologram.getText(player);
+        for (int i = 0; i < lines.size(); i++) {
+            String text = lines.get(i);
             Hologram holo = HologramAPI.createHologram(hologram.getLocation().clone().add(0, -i * hologram.getHologramHighInterval(), 0), CC.translate(text));
             holo.spawn(Collections.singletonList(player));
             holograms.add(holo);
@@ -59,7 +61,7 @@ public class HologramMarco implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        ThePit.getInstance().getSingleAsyncScheduler().enqueueTask(() -> {
+        LzScheduler.ensureMain(() -> {
             PlayerHologram playerHologram = holograms.remove(event.getPlayer().getUniqueId());
             if (playerHologram == null) {
                 return;

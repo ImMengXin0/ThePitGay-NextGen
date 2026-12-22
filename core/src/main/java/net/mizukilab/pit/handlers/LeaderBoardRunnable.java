@@ -8,7 +8,6 @@ import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.Sorts;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import lombok.SneakyThrows;
-import net.mizukilab.pit.util.rank.RankUtil;
 import nya.Skip;
 import org.bson.Document;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -34,7 +33,7 @@ public class LeaderBoardRunnable extends BukkitRunnable {
                 .getMongoDB()
                 .getCollection()
                 .find()
-                .projection(Projections.include("totalExp", "uuid", "experience", "prestige", "lastLogoutTime"))
+                .projection(Projections.include("totalExp", "playerName", "uuid", "experience", "prestige", "lastLogoutTime"))
                 .sort(Sorts.descending("totalExp"))
                 .filter(Filters.gte("lastLogoutTime", System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000));
 
@@ -53,8 +52,8 @@ public class LeaderBoardRunnable extends BukkitRunnable {
                 int prestige = document.getInteger("prestige");
                 int rank = i;
                 UUID uuid1 = UUID.fromString(uuid);
-                String playerRealColoredName = RankUtil.getPlayerRealColoredName(uuid1);
-                entries.putAndMoveToLast(uuid1,new LeaderBoardEntry(playerRealColoredName, uuid1, rank, experience, prestige));
+                String accountName = document.getString("playerName");
+                entries.putAndMoveToLast(uuid1,new LeaderBoardEntry(accountName, uuid1, rank, experience, prestige));
                 i++;
             } catch (Exception e) {
                 e.printStackTrace();

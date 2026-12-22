@@ -92,7 +92,7 @@ public class NametagBoard {
         } else {
             if (scoreboard.getObjective(DisplaySlot.BELOW_NAME) != null) {
                 Objective objective = scoreboard.getObjective(DisplaySlot.BELOW_NAME);
-                objective.unregister();
+                if ("showhealth".equals(objective.getName())) objective.unregister();
             }
         }
     }
@@ -140,19 +140,19 @@ public class NametagBoard {
 
             if (!prefix.equals(team.getPrefix())) team.setPrefix(prefix);
             if (!suffix.equals(team.getSuffix())) team.setSuffix(suffix);
+            var nameColor = bufferedNametag.getNameColor();
+            // Paper's color() getter requires the team to have a colour (a new team has RESET).
+            var currentColor = team.hasColor() ? team.color() : null;
+            if (!java.util.Objects.equals(currentColor, nameColor)) team.color(nameColor);
+
 
             if (bufferedNametag.getPlayer() != null) {
                 String name = bufferedNametag.getPlayer().getName();
                 if (!team.hasEntry(name)) {
                     team.addEntry(name);
                 }
-                List<String> inner = new ObjectArrayList<>();
-                String name1 = team.getName();
-                if (strings.containsKey(name1)) {
-                    inner = strings.get(name1);
-                }
-                inner.add(name);
-                strings.put(name1, inner);
+                List<String> members = strings.computeIfAbsent(team.getName(), ignored -> new ObjectArrayList<>());
+                members.add(name);
             }
 
             // Friendly Invisibility.
@@ -222,7 +222,7 @@ public class NametagBoard {
         if (player == null || !player.isOnline()) return;
         Scoreboard scoreboard = this.getScoreboard();
         this.updateHealthBelow(player, scoreboard);
-        this.updateNametags(scoreboard, nametags);
+        this.updateNametags(scoreboard, net.mizukilab.pit.config.TabConfiguration.INSTANCE.getNametagEnabled() ? nametags : List.of());
     }
 
     /**

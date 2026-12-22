@@ -199,8 +199,8 @@ class PitCommands {
             player.sendMessage(CC.translate("&c你需要购买 &e天坑乱斗会员 &c才可以使用此指令!"))
             return
         }
-        var ifPresent = COOLDOWN_SHOW.getIfPresent(player.uniqueId)
-        if ((ifPresent != null && ifPresent.hasExpired()) && !player.hasPermission("thepit.admin")) {
+        val ifPresent = COOLDOWN_SHOW.getIfPresent(player.uniqueId)
+        if ((ifPresent != null && !ifPresent.hasExpired()) && !player.hasPermission("thepit.admin")) {
             player.sendMessage(
                 CC.translate(
                     "此指令仍在冷却中: " + TimeUtil.millisToTimer(
@@ -210,16 +210,17 @@ class PitCommands {
             )
             return
         }
-        if (player.inventory.itemInMainHand == null || player.inventory.itemInMainHand.type == Material.AIR) {
+        val item = player.inventory.itemInMainHand.clone()
+        if (item.type.isAir) {
             player.sendMessage(CC.translate("&c请先手持要展示的物品!"))
             return
         }
-        if (player.inventory.itemInMainHand.itemMeta.displayName == null && !player.hasPermission("pit.admin")) {
+        if (!item.itemMeta.hasDisplayName() && !player.hasPermission("pit.admin")) {
             player.sendMessage(CC.translate("&c此物品无法被用于展示!"))
             return
         }
         COOLDOWN_SHOW.put(player.uniqueId, Cooldown(60, TimeUnit.SECONDS))
-        val hover = cn.mythicland.framework.bukkit.item.v1_8_R3.ItemHoverUtil.hover(player.inventory.itemInMainHand)
+        val message = net.mizukilab.pit.util.chat.ItemShowcase.message(profile.formattedName, item)
         var showPlayers = Bukkit.getOnlinePlayers()
         if (player.isSpecial) {
             showPlayers = buildSet {
@@ -231,12 +232,7 @@ class PitCommands {
                 add(player)
             }
         }
-        for (p in showPlayers) {
-            p.spigot().sendMessage(
-                *ChatComponentBuilder(CC.translate("&a&l物品展示! &7" + profile.formattedName + " &7正在展示物品: &f" + (if (player.inventory.itemInMainHand.itemMeta.displayName == null) player.inventory.itemInMainHand.type.name else player.inventory.itemInMainHand.itemMeta.displayName) + " &e[查看]"))
-                    .setCurrentHoverEvent(hover).create()
-            )
-        }
+        for (p in showPlayers) p.sendMessage(message)
     }
 
     @Execute(name = "tradeLimits")

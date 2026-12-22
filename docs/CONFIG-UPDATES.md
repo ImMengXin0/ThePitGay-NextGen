@@ -6,6 +6,7 @@ High 与默认分支 nextgen 在加载和重载时自动补齐缺失配置：
 - `worlds/*.yml`：每张地图使用 `worlds/world.yml` 模板，并保留原地图 ID、世界名与已有坐标。
 - `custom.yml`：合并内置文件和程序默认值，保留自定义 MythicMobs、概率、权限和扩展配置分组。
 - `tab.yml`：补齐程序默认值；High 还会合并内置 TAB 格式模板。
+- `tag.yml`（High）：首建时迁移旧 `tab.yml` 的 `nametag.enabled/prefix/suffix`；之后只补 `tag.yml` 的缺项，编辑旧文件不会覆盖新配置。
 - 内嵌框架的 `AbstractYamlConfig`：保留原有补全功能，取消自动删除扩展键。
 
 已有值（包括 `false`、`0`、空字符串、空列表）不会被默认值覆盖，列表不会逐项合并。不再自动运行 `custom.yml` 的未知键清理。没有规范默认值的空字段和自动坐标哨兵仍由原逻辑处理，不编造地图坐标。

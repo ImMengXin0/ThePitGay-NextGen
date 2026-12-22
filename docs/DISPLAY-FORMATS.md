@@ -8,11 +8,18 @@
 | --- | --- |
 | `config.yml` | `server-name`（计分板）、`bot-name`（后备显示名） |
 | `custom.yml` | `custom-chat-format.format`、`scoreboard.animation`、`scoreboard.loading`、`title.event.epic.animation`、`water-marks`、`price-name` |
-| `tab.yml` | `head`、`part`、`animation.*`；High 还包括 `player-list.format`、`nametag.prefix`、`nametag.suffix`。运行时读取 `tab.yml`。 |
+| `tab.yml` | `head`、`part`、`animation.*`；High 的 `player-list.format` 设置 TAB 列表中每位玩家的名字。 |
+| `tag.yml`（High） | 单独设置头顶队伍名牌：`enabled`、`tagprefix`、`tagsuffix`。 |
 
 菜单名、物品名和 lore、标题、动作栏、Boss 栏及聊天提示通过同一套颜色规则显示。世界名、坐标、权限、命令、日期格式、数据库连接、皮肤签名等作为程序数据原样读取。
 
 计分板标题每帧的最短间隔由 `custom.yml` 的顶层键 `scoreboard-animation-interval` 控制，默认 `125` 毫秒。到期后的首次服务器刷新切换一帧，卡顿时不会补跳。已有配置会保留原值；若此前是 `80`，改为 `125` 后执行 `/pit reload`。
+
+## High 名牌和物品展示
+
+首次创建 `tag.yml` 时会迁移旧版 `tab.yml` 中的 `nametag.enabled/prefix/suffix`，之后只读 `tag.yml`。头顶名字继承前缀末尾的颜色，RGB 会匹配最接近的原版队伍色。下方旧版 `nametag` 示例只用于首次迁移。
+
+等级排行榜显示上榜玩家的 LuckPerms 前缀和账号名。`/show` 的悬浮提示保留物品的附魔、lore 和提示隐藏设置。
 
 ## MistralLobby
 

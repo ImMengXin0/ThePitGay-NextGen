@@ -1,0 +1,6 @@
+# 玩家头顶的队伍名牌。TAB 玩家列表仍在 tab.yml 中配置。
+enabled: true
+# 原版名字位于这两段中间。可使用 {prefix}、{suffix}、{level} 及按目标玩家展开的 PAPI 变量。
+# 示例 tagprefix: '%pit_genesis_tag%%pit_level_tag_roman% %luckperms_prefix% '
+tagprefix: '{prefix}'
+tagsuffix: '{suffix}'
