@@ -13,3 +13,5 @@ The Paper distribution in that release requires API 26.3 and cannot load on 1.21
 The binary is committed to avoid depending on a changing snapshot URL. It is only
 a compile/test dependency; install this same JAR as `plugins/ProtocolLib.jar` on
 the target server. It is not included in ThePitGay-High.jar.
+
+`ModernKnockBack-api-3.7.0.jar` contains only the three public API types used for `withHitType`, their matching source and upstream license, extracted from ModernKnockBack 3.7.0. Compile only; the running provider owns these classes. SHA-256: `3e1e609b52fac9635354d2c405700088f396db8404aaa9e0abd81dc90ce62e2c`.

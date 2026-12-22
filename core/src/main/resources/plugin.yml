@@ -7,7 +7,7 @@ api-version: '1.21.11'
 main: cn.charlotte.pit.ThePit
 load: POSTWORLD
 depend: [ LuckPerms, ProtocolLib, FancyNpcs, FancyHolograms ]
-softdepend: [ PlayerPoints, WorldEdit, FastAsyncWorldEdit, MythicMobs, PlaceholderAPI, NPCView ]
+softdepend: [ PlayerPoints, WorldEdit, FastAsyncWorldEdit, MythicMobs, PlaceholderAPI, ModernKnockBack, ModernKnockBack-SNAPSHOT, NPCView ]
 
 # Resolved, pinned coordinates are inserted by processResources.
 # @paper-libraries@

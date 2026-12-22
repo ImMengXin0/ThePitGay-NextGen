@@ -20,6 +20,7 @@ import net.mizukilab.pit.util.PlayerUtil;
 import net.mizukilab.pit.util.item.ItemUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
@@ -55,7 +56,8 @@ public class RegularityDamageIntegrationTest extends BukkitDataTestSupport {
     private MockedStatic<PlayerUtil> playerUtil;
     private PitInternalHook previousApi;
     private CombatPlayer attacker, victim;
-    private PlayerProfile attackerProfile;
+    private PlayerProfile attackerProfile, victimProfile;
+    private final World arena = mock(World.class);
     private final Regularity regularity = new Regularity();
     private final BillionaireEnchant billionaire = new BillionaireEnchant();
     private final GameEffectListener effects = new GameEffectListener();
@@ -85,7 +87,7 @@ public class RegularityDamageIntegrationTest extends BukkitDataTestSupport {
 
         attacker = player(); victim = player();
         attackerProfile = profile(attacker);
-        profile(victim);
+        victimProfile = profile(victim);
         IProfilerOperator operators = mock(IProfilerOperator.class);
         PackedOperator operator = mock(PackedOperator.class);
         when(plugin.getProfileOperator()).thenReturn(operators);
@@ -125,6 +127,7 @@ public class RegularityDamageIntegrationTest extends BukkitDataTestSupport {
         when(player.getUniqueId()).thenReturn(UUID.randomUUID());
         when(player.getInventory()).thenReturn(mock(PlayerInventory.class));
         when(player.isOnline()).thenReturn(true);
+        when(player.getWorld()).thenReturn(arena);
         when(player.getHealth()).thenReturn(20D);
         when(player.getMaxHealth()).thenReturn(20D);
         try (var attributes = mockConstruction(AttributeModifier.class)) {
@@ -137,6 +140,7 @@ public class RegularityDamageIntegrationTest extends BukkitDataTestSupport {
     private PlayerProfile profile(CombatPlayer player) {
         PlayerProfile profile = mock(PlayerProfile.class, RETURNS_DEEP_STUBS);
         when(profile.getPrestige()).thenReturn(1);
+        when(profile.isInArena()).thenReturn(true);
         when(profile.getKillRecap().getDamageLogs()).thenReturn(
                 new net.mizukilab.pit.util.RangedStreamLineList<>(100, entry -> false));
         profiles.when(() -> PlayerProfile.getPlayerProfile(player)).thenReturn(profile);
@@ -169,6 +173,21 @@ public class RegularityDamageIntegrationTest extends BukkitDataTestSupport {
         if (bukkit != null) bukkit.close();
     }
 
+    @Test public void twoAndAHalfHealthPointsQueuesOneScopedRegularityHitAtLevelThree() {
+        var plugins = mock(org.bukkit.plugin.PluginManager.class);
+        bukkit.when(Bukkit::getPluginManager).thenReturn(plugins);
+        when(plugins.isPluginEnabled("ModernKnockBack-SNAPSHOT")).thenReturn(true);
+        var services = mock(org.bukkit.plugin.ServicesManager.class);
+        bukkit.when(Bukkit::getServicesManager).thenReturn(services);
+        var api = mock(cn.mx.modernkb.api.ModernKnockbackAPI.class);
+        when(services.load(cn.mx.modernkb.api.ModernKnockbackAPI.class)).thenReturn(api);
+        doAnswer(c -> { assertTrue(Regularity.isFollowUp(attacker, victim)); ((Runnable)c.getArgument(3)).run(); return null; })
+                .when(api).withHitType(eq(attacker), eq(victim), eq(cn.mx.modernkb.api.HitType.REGULARITY), any());
+        hit(3.0); assertTrue(pending.isEmpty());
+        hit(2.5); assertEquals(1, pending.size()); runNextHit();
+        verify(api).withHitType(eq(attacker),eq(victim),eq(cn.mx.modernkb.api.HitType.REGULARITY),any());
+        assertEquals(1, delayedHits.size()); assertEquals(1.875, delayedHits.get(0).getDamage(), .00001);
+    }
     @Test public void multipleQueuedHitsAndRecursiveStackingRemainAvailable() {
         for (int i = 0; i < 3; i++) hit(1D);
         assertEquals(3, pending.size());
@@ -188,6 +207,41 @@ public class RegularityDamageIntegrationTest extends BukkitDataTestSupport {
         runNextHit();
         hit(1D);
         when(victim.isOnline()).thenReturn(false);
+        runNextHit();
+        assertTrue(delayedHits.isEmpty());
+        verify(victim, never()).setNoDamageTicks(anyInt());
+    }
+
+    @Test public void pendingComboCannotHitAnotherLifeEvenAfterInstantRespawn() {
+        hit(1D);
+        when(victimProfile.getDeaths()).thenReturn(1);
+        runNextHit();
+        hit(1D);
+        when(attackerProfile.getDeaths()).thenReturn(1);
+        runNextHit();
+        assertTrue(delayedHits.isEmpty());
+        verify(victim, never()).setNoDamageTicks(anyInt());
+        hit(1D);
+        runNextHit();
+        assertEquals(1, delayedHits.size());
+    }
+
+    @Test public void queuedHitsCannotStripSpawnImmunityOrFollowPlayersOutOfCombat() {
+        hit(1D);
+        when(victim.hasMetadata("pit_death_handled")).thenReturn(true);
+        runNextHit();
+        when(victim.hasMetadata("pit_death_handled")).thenReturn(false);
+        hit(1D);
+        when(victimProfile.isInArena()).thenReturn(false);
+        runNextHit();
+        when(victimProfile.isInArena()).thenReturn(true);
+        hit(1D);
+        when(victim.getMaximumNoDamageTicks()).thenReturn(20);
+        when(victim.getNoDamageTicks()).thenReturn(40);
+        runNextHit();
+        when(victim.getNoDamageTicks()).thenReturn(0);
+        hit(1D);
+        when(attacker.getWorld()).thenReturn(mock(World.class));
         runNextHit();
         assertTrue(delayedHits.isEmpty());
         verify(victim, never()).setNoDamageTicks(anyInt());

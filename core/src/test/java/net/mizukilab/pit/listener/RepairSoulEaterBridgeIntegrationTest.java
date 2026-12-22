@@ -2,6 +2,7 @@ package net.mizukilab.pit.listener;
 
 import cn.charlotte.pit.ThePit;
 import cn.charlotte.pit.api.PitInternalHook;
+import cn.charlotte.pit.data.PlayerProfile;
 import com.google.common.util.concurrent.AtomicDouble;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.mizukilab.pit.enchantment.AbstractEnchantment;
@@ -69,6 +70,7 @@ public class RepairSoulEaterBridgeIntegrationTest {
         try (URLClassLoader loader = new URLClassLoader(new URL[]{jar.toUri().toURL(),
                     Path.of("build/libs/ThePitGay-High.jar").toUri().toURL()}, getClass().getClassLoader());
              MockedStatic<ThePit> pit = mockStatic(ThePit.class);
+             MockedStatic<PlayerProfile> profiles = mockStatic(PlayerProfile.class);
              MockedStatic<Bukkit> bukkit = net.mizukilab.pit.PaperTestBootstrap.mockBukkit();
              MockedStatic<PlayerUtil> playerUtil = mockStatic(PlayerUtil.class)) {
             ThePit plugin = mock(ThePit.class);
@@ -119,13 +121,23 @@ public class RepairSoulEaterBridgeIntegrationTest {
                 assertEquals(true, invoke(isolation, "isOperational", new Class<?>[0]));
 
                 ThePit.api = mock(PitInternalHook.class);
-                Player attacker = mock(Player.class);
+                Player attacker = mock(HealthPlayer.class);
                 PlayerInventory inventory = mock(PlayerInventory.class);
                 when(attacker.getInventory()).thenReturn(inventory);
                 ItemStack leggings = new ItemStack(Material.LEATHER_LEGGINGS);
                 when(inventory.getLeggings()).thenReturn(leggings);
                 when(ThePit.api.getItemEnchantLevel(leggings, "regularity")).thenReturn(3);
                 HealthPlayer victim = mock(HealthPlayer.class);
+                var world = mock(org.bukkit.World.class);
+                for (Player participant : List.of(attacker, victim)) {
+                    var id = java.util.UUID.randomUUID();
+                    when(participant.getUniqueId()).thenReturn(id);
+                    when(participant.getWorld()).thenReturn(world);
+                    PlayerProfile profile = mock(PlayerProfile.class);
+                    when(profile.isInArena()).thenReturn(true);
+                    profiles.when(() -> PlayerProfile.getPlayerProfileByUuid(id)).thenReturn(profile);
+                }
+                when(attacker.getHealth()).thenReturn(20D);
                 when(victim.getHealth()).thenReturn(20D);
                 when(victim.isOnline()).thenReturn(true);
                 when(attacker.isOnline()).thenReturn(true);

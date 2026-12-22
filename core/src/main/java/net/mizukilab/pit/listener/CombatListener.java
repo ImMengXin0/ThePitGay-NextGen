@@ -23,8 +23,6 @@ import net.mizukilab.pit.enchantment.AbstractEnchantment;
 import net.mizukilab.pit.events.impl.major.RagePitEvent;
 import net.mizukilab.pit.item.AbstractPitItem;
 import net.mizukilab.pit.item.IMythicItem;
-import net.mizukilab.pit.item.factory.ItemFactory;
-import net.mizukilab.pit.item.type.LuckyChestplate;
 import net.mizukilab.pit.item.type.mythic.MythicBowItem;
 import net.mizukilab.pit.item.type.mythic.MythicLeggingsItem;
 import net.mizukilab.pit.item.type.mythic.MythicSwordItem;
@@ -561,7 +559,7 @@ public class CombatListener implements Listener {
         }
     }
 
-    private static boolean isSuppressedDeath(Player player) {
+    public static boolean isSuppressedDeath(Player player) {
         return player.hasMetadata(SUPPRESSED_DEATH_METADATA)
                 || player.hasMetadata(DEATH_HANDLED_METADATA);
     }
@@ -654,76 +652,8 @@ public class CombatListener implements Listener {
         //Funky Feather Item
         ItemLiveDropEvent itemLiveDropEvent = new ItemLiveDropEvent(mythicProtectChance);
         itemLiveDropEvent.callEvent();
-        mythicProtectChance = itemLiveDropEvent.getChance();
-        if (mythicProtectChance < 1 && !itemLiveDropEvent.isCancelled()) {
-            for (int i = 0; i < 9; i++) {
-                ItemStack item = inventory.getItem(i);
-                if ("funky_feather".equals(ItemUtil.getInternalName(item))) {
-                    if (item.getAmount() <= 1) {
-                        inventory.setItem(i, new ItemBuilder(Material.AIR).build());
-                    } else {
-                        item.setAmount(item.getAmount() - 1);
-                        inventory.setItem(i, item);
-                    }
-                    mythicProtectChance = 1;
-                    break;
-                }
-            }
-        }
-        boolean noProtect = !itemLiveDropEvent.isCancelled() && RandomUtil.hasSuccessfullyByChance(1 - mythicProtectChance);
-        if (!itemLiveDropEvent.isCancelled()) {
-            ListIterator<ItemStack> iterator = inventory.iterator();
-            while(iterator.hasNext()){
-                ItemStack item = iterator.next();
-                if (item == null || item.getType() == Material.AIR) continue;
-                final IMythicItem mythicSwordItem = ((ItemFactory) ThePit.getInstance().getItemFactory()).getIMythicItemSync(item);
-                if (mythicSwordItem == null) {
-                    continue;
-                }
-                if (!noProtect) {
-                    if ((mythicSwordItem instanceof LuckyChestplate)) {
-                        noProtect = true;
-                    }
-                }
-                if (noProtect) {
-                    iterator.set(Utils.subtractLive(mythicSwordItem));
-                }
-            }
-        }
-
-        if (noProtect) {
-            inventory.setHelmet(Utils.subtractLive(inventory.getHelmet()));
-            inventory.setChestplate(Utils.subtractLive(inventory.getChestplate()));
-        }
-        IMythicItem leggings = MythicUtil.getMythicItem(inventory.getLeggings());
-        if (leggings != null && (noProtect || leggings instanceof LuckyChestplate
-                /*|| leggings.getEnchantments().containsKey(new RealManEnchant())*/)) {
-            inventory.setLeggings(Utils.subtractLive(leggings));
-        }
-        if (noProtect) {
-            inventory.setBoots(Utils.subtractLive(inventory.getBoots()));
-        }
-
-        if (!noProtect) {
-            player.sendMessage(CC.translate("&d&l物品保护! &7由于一个天赋/附魔/物品/事件提供的概率保护,本次死亡没有损失背包内神话物品生命."));
-        }
-        for (ItemStack itemStack : inventory) {
-            if (ItemUtil.isDeathDrop(itemStack)) {
-                inventory.remove(itemStack);
-            }
-        }
-
-        if (ItemUtil.isDeathDrop(inventory.getHelmet())) {
-            inventory.setHelmet(new ItemStack(Material.AIR));
-        }
-        if (ItemUtil.isDeathDrop(inventory.getChestplate())) {
-            inventory.setChestplate(new ItemStack(Material.AIR));
-        }
-        if (ItemUtil.isDeathDrop(inventory.getLeggings())) {
-            inventory.setLeggings(new ItemStack(Material.AIR));
-        }
-        if (ItemUtil.isDeathDrop(inventory.getBoots())) {
-            inventory.setBoots(new ItemStack(Material.AIR));
+        if (settleDeathInventory(inventory, itemLiveDropEvent)) {
+            player.sendMessage(CC.translate("&d&l物品保护! &7本次死亡触发了神话物品生命保护。"));
         }
 
         //process assist - start
@@ -787,6 +717,44 @@ public class CombatListener implements Listener {
         } else {
             finishDeath(player);
         }
+    }
+
+    /** Returns whether the normal mythic life loss was prevented for this death. */
+    static boolean settleDeathInventory(PlayerInventory inventory, ItemLiveDropEvent event) {
+        double protection = event.getChance();
+        if (!event.isCancelled() && protection < 1) {
+            for (int slot = 0; slot < 9; slot++) {
+                ItemStack feather = inventory.getItem(slot);
+                if (!"funky_feather".equals(ItemUtil.getInternalName(feather))) continue;
+                if (feather.getAmount() <= 1) {
+                    inventory.setItem(slot, null);
+                } else {
+                    feather.setAmount(feather.getAmount() - 1);
+                    inventory.setItem(slot, feather);
+                }
+                protection = 1;
+                break;
+            }
+        }
+        boolean loseLife = !event.isCancelled() && RandomUtil.hasSuccessfullyByChance(1 - protection);
+        // Paper's indexed inventory already includes armor and offhand. Visit each slot exactly once.
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack == null || stack.getType().isAir()) continue;
+            if (ItemUtil.isDeathDrop(stack)) {
+                inventory.setItem(slot, null);
+                continue;
+            }
+            if (event.isCancelled()) continue;
+            String id = ItemUtil.getInternalName(stack);
+            if (!loseLife && !"lucky_chestplate".equals(id)) continue;
+            // A repair or another copy can share the UUID and enchants but have different lives.
+            IMythicItem item = Utils.getMythicItem0(stack, id);
+            if (item == null || !item.isEnchanted()) continue;
+            IMythicItem.clearCache(stack);
+            inventory.setItem(slot, Utils.subtractLive(item));
+        }
+        return !loseLife;
     }
 
     private void doRespawn(Player player,PlayerProfile profile) {

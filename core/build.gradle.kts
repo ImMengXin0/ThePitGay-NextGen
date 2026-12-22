@@ -199,6 +199,7 @@ dependencies {
     compileOnly("com.github.f4b6a3:uuid-creator:6.0.0")
     compileOnly(libs.papi)
     add(paperLibraries.name, libs.narshorn)
+    compileOnly(files(rootProject.file("vendor/dependencies/ModernKnockBack-api-3.7.0.jar")))
     compileOnly(files(rootProject.file("vendor/dependencies/ProtocolLib-5.5.0-SNAPSHOT-Spigot.jar")))
     add(paperLibraries.name, libs.jedis)
     add(paperLibraries.name, "org.mongojack:mongojack:5.0.1")

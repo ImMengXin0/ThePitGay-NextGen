@@ -1,13 +1,16 @@
 package net.mizukilab.pit.enchantment.type.ragerare
 
 import cn.charlotte.pit.ThePit
+import cn.charlotte.pit.data.PlayerProfile
 import net.mizukilab.pit.enchantment.AbstractEnchantment
 import net.mizukilab.pit.enchantment.param.item.ArmorOnly
 import net.mizukilab.pit.enchantment.rarity.EnchantmentRarity
+import net.mizukilab.pit.listener.CombatListener
 import net.mizukilab.pit.parm.AutoRegister
 import net.mizukilab.pit.util.PlayerUtil
 import net.mizukilab.pit.util.cooldown.Cooldown
 import org.bukkit.Bukkit
+import org.bukkit.GameMode
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -50,7 +53,7 @@ class Regularity : AbstractEnchantment(), Listener {
     }
 
     override fun getUsefulnessLore(enchantLevel: Int): String {
-        return "&7当近战伤害低于&c${a(enchantLevel)}❤ &7时/ s&7, 将会自动再次攻击./s&7第二次攻击的伤害为第一次攻击的&c${
+        return "&7当近战伤害低于&c${a(enchantLevel)}❤ &7时/s&7, 将会自动再次攻击./s&7第二次攻击的伤害为第一次攻击的&c${
             b(
                 enchantLevel
             )
@@ -76,12 +79,12 @@ class Regularity : AbstractEnchantment(), Listener {
     // RepairExTend captures this HIGH-phase reader so delayed hits exclude isolated Soul Eater damage.
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun damage(event: EntityDamageByEntityEvent) {
-        if (event.isCancelled) return
+        if (event.isCancelled || event.cause != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) return
         val attacker = event.damager
         if (attacker !is Player) return
 
         val victim = event.entity
-        if (victim !is Player) return
+        if (victim !is Player || victim === attacker) return
 
         if (PlayerUtil.shouldIgnoreEnchant(attacker, victim)) {
             return
@@ -91,8 +94,8 @@ class Regularity : AbstractEnchantment(), Listener {
         if (level < 1) return
 
 
-        if (event.finalDamage < a(level)
-        ) {
+        // Bukkit measures damage in health points; the description is in hearts.
+        if (event.finalDamage > 0.0 && event.finalDamage < 2.0 * a(level)) {
             val metadata = victim.getMetadata("regularity_cooldown")
             metadata.firstOrNull()?.asLong()?.let {
                 if (System.currentTimeMillis() < it) {
@@ -100,20 +103,31 @@ class Regularity : AbstractEnchantment(), Listener {
                 }
             }
 
-            if (!victim.isDead) {
+            if (!victim.isDead && !attacker.isDead) {
                 val boost = b(level) * 0.01
+                val world = victim.world
+                val source = PlayerProfile.getPlayerProfileByUuid(attacker.uniqueId)
+                val target = PlayerProfile.getPlayerProfileByUuid(victim.uniqueId)
+                val sourceDeaths = source.deaths
+                val targetDeaths = target.deaths
 
                 Bukkit.getScheduler().runTaskLater(ThePit.getInstance(), Runnable {
-                    // Later listeners can cancel the hit (including the extension's detached event).
-                    if (event.isCancelled || !attacker.isOnline || !victim.isOnline || victim.isDead) {
+                    // A real or instant respawn can finish before these five ticks expire.
+                    if (event.isCancelled || attacker.world !== world || victim.world !== world
+                        || !canContinue(attacker, source, sourceDeaths) || !canContinue(victim, target, targetDeaths)
+                        || victim.noDamageTicks > victim.maximumNoDamageTicks) {
                         return@Runnable
                     }
+                    val damage = event.damage * boost
+                    if (!damage.isFinite() || damage <= 0.0) return@Runnable
                     victim.noDamageTicks = 0
                     // Scope the marker to synchronous damage dispatch, retaining nested stacked hits.
                     val previous = followUp.get()
                     followUp.set(attacker to victim)
                     try {
-                        victim.damage(event.damage * boost, attacker)
+                        net.mizukilab.pit.compat.RegularityKnockback.hit(attacker, victim) {
+                            victim.damage(damage, attacker)
+                        }
                     } finally {
                         if (previous == null) followUp.remove() else followUp.set(previous)
                     }
@@ -125,4 +139,9 @@ class Regularity : AbstractEnchantment(), Listener {
             }
         }
     }
+
+    private fun canContinue(player: Player, profile: PlayerProfile, deaths: Int): Boolean =
+        player.isOnline && !player.isDead && player.health > 0 && player.gameMode != GameMode.SPECTATOR
+            && !CombatListener.isSuppressedDeath(player) && profile.deaths == deaths
+            && (profile.isInArena || PlayerUtil.isNPC(player))
 }

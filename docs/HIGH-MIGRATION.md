@@ -95,3 +95,7 @@ NPC 另新增 5 项回归：人物、村民、蠹虫缺少可选属性时的显�
 - 多人 TPS、内存及 CPU 压力测试。
 
 后续验收应使用独立目录、地图和配置副本、测试数据库及迁移前备份。本报告所确认的是代码迁移和自动化构建结果，实际运行验收完成后才能判断是否满足上线条件。
+
+## ModernKnockBack Classic / 狂暴连击
+
+要在 Classic 下得到狂暴连击的击退，请同时替换包含本次修复的 ThePit High 和 ModernKnockBack JAR，然后完整重启。ThePit 通过 Bukkit ServicesManager 在补击期间调用 `withHitType(..., REGULARITY, ...)`；未安装 ModernKnockBack 时仍走原生伤害流程。Classic 的普通攻击命中间隔无需修改。验证 III 级时，用穿有该附魔裤子的玩家近战造成低于 1.5 颗心且大于零的最终伤害，观察 5 tick 后的补击和位移；恰好 1.5 颗心不触发。
