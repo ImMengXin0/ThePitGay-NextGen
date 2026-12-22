@@ -105,7 +105,6 @@ import net.mizukilab.pit.util.nametag.NametagHandler
 import net.mizukilab.pit.util.scoreboard.Assemble
 import org.bukkit.Bukkit
 import org.bukkit.event.Listener
-import org.bukkit.plugin.PluginDescriptionFile
 import real.nanoneko.EnchantedConstructor
 import real.nanoneko.ItemConstructor
 import real.nanoneko.PerkConstructor
@@ -114,7 +113,8 @@ import java.lang.Boolean
 
 object PitHook {
     @JvmStatic
-    val gitVersion = "4.4.9-20261016"
+    val gitVersion: String
+        get() = ThePit.getInstance().description.version
 
     @JvmStatic
     val itemVersion = "buuid"
@@ -145,11 +145,6 @@ object PitHook {
             PitPapiHook.register()
             ItemPapiHook.register()
         }
-        val description = ThePit.getInstance().description
-
-        val field = PluginDescriptionFile::class.java.getDeclaredField("version")
-        field.isAccessible = true
-        field.set(description, gitVersion)
         KingsQuests.enable()
 
         CDKData.loadAllCDKFromData()

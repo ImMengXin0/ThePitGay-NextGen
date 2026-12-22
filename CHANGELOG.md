@@ -1,5 +1,17 @@
 # 更新记录
 
+## v5.0
+
+适用于 `nextgen` 分支的 PandaSpigot 1.8.8 R3，使用 Java 17 或更高版本。
+
+- 统一 Gradle、插件描述和运行时版本号，修复启动后版本回退到 `4.4.9-20261016` 的问题。
+- 配置加载和重载时会补齐缺失项，保留已有值、自定义分组和地图坐标。详见 [配置升级说明](docs/CONFIG-UPDATES.md)。
+- 聊天、计分板和 TAB 支持颜色、渐变模板及本服可用的 PlaceholderAPI 变量。1.8 客户端使用最接近的原版 16 色。详见 [显示格式](docs/DISPLAY-FORMATS.md)。
+- 寄存所 NPC 采用昔涟玩家皮肤，支持自定义签名纹理。
+- 更新超级登峰造极集成测试，分别验证生命上限、定时伤害和减益效果。
+
+停服后替换 `ThePitGay-V.jar` 并完整重启。保留 LuckPerms、ProtocolLib、原配置和玩家数据。
+
 ## v4.4.11-20261028
 
 - 兼容 RepairExTend 5.3.0 内置的 MythicNPCLib Bot，使用缓存的类型识别跨插件独立打包的实体。

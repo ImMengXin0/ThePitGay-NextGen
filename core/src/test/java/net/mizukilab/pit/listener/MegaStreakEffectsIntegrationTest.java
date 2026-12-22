@@ -110,6 +110,7 @@ public class MegaStreakEffectsIntegrationTest extends BukkitDataTestSupport {
         when(profile.getBoughtPerkMap()).thenReturn(bought);
         when(profile.getLevel()).thenReturn(120);
         when(profile.getPrestige()).thenReturn(100);
+        when(profile.getMaxHealth()).thenReturn(20D);
         when(profile.getCoins()).thenReturn(1_000_000_000D);
         ticker = new TickHandler();
         tickPerks = TickHandler.class.getDeclaredMethod("tickPerks", Player.class, PlayerProfile.class, long.class);
@@ -256,15 +257,16 @@ public class MegaStreakEffectsIntegrationTest extends BukkitDataTestSupport {
     @Test
     public void superPeakDebuffsAndTrueDamageFollowAllMilestones() throws Exception {
         purchase("SuperPeak");
+        // Start at the lowest cap so the Addon's health clamp cannot mask a missed damage tick.
+        double startingHealth = 15D;
         for (int kills : new int[]{5000, 19999, 20000, 39999, 40000, 79999, 80000, 99999, 100000}) {
             effects.clear();
             maxHealth.set(20);
-            health.set(20);
+            health.set(startingHealth);
             kills(kills);
             tick(20);
             double expectedDamage = kills >= 100000 ? 10 : kills >= 40000 ? 2 : 0;
-            // The separate max-health test covers the pre-20000 phase.
-            if (kills != 19999) assertEquals("Streak " + kills, 20 - expectedDamage, health.get(), 0D);
+            assertEquals("Streak " + kills, startingHealth - expectedDamage, health.get(), 0D);
             assertEquals("Debuff count at streak " + kills, kills >= 80000 ? 4 : kills >= 20000 ? 3 : 0, effects.size());
             if (kills >= 20000) {
                 effect(PotionEffectType.CONFUSION, 200, 0);
@@ -275,13 +277,13 @@ public class MegaStreakEffectsIntegrationTest extends BukkitDataTestSupport {
         }
         verify(player, never()).damage(anyDouble());
         effects.clear();
-        health.set(20);
+        health.set(startingHealth);
         tick(21);
-        assertEquals(20D, health.get(), 0D);
+        assertEquals(startingHealth, health.get(), 0D);
         assertTrue(effects.isEmpty());
         chosen.clear();
         tick(40);
-        assertEquals(20D, health.get(), 0D);
+        assertEquals(startingHealth, health.get(), 0D);
         assertTrue(effects.isEmpty());
     }
 

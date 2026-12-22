@@ -24,7 +24,7 @@ plugins {
 
 group = "top.mcrw"
 
-version = "V"
+version = rootProject.version
 repositories {
     exclusiveContent {
         forRepository { maven("https://repo.panda-lang.org/releases") }
@@ -56,7 +56,13 @@ repositories {
     maven("https://repo.rosewooddev.io/repository/public/")
     maven("https://repo.extendedclip.com/content/repositories/placeholderapi/")
 }
-val gitVersion = rootProject.extra["gitVersionString"].toString()
+tasks.processResources {
+    val pluginVersion = project.version.toString()
+    inputs.property("pluginVersion", pluginVersion)
+    filesMatching("plugin.yml") {
+        expand("pluginVersion" to pluginVersion)
+    }
+}
 
 tasks.register<ProGuardTask>("proguard") {
     configuration(file("proguard.pro"))
@@ -77,7 +83,7 @@ tasks.register<ProGuardTask>("proguard") {
 
 tasks.named<ShadowJar>("shadowJar") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    archiveFileName.set("ThePitGay-$version" + ".jar")
+    archiveFileName.set("ThePitGay-V.jar")
     exclude("META-INF/**")
 
     exclude("org.hamcrest")

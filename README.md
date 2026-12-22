@@ -9,7 +9,7 @@ ThePitGay-NextGen is a maintenance fork of [ThePitGay](https://github.com/Patche
 * Improved item handling, trading, and player data persistence
 * Reduced repeated work in music playback, enchantment animations, and scoreboards
 
-Builds are available on [GitHub Releases](https://github.com/ImMengXin0/ThePitGay-NextGen/releases/latest). See the [changelog](CHANGELOG.md) for the accumulated fixes.
+[Version 5.0](https://github.com/ImMengXin0/ThePitGay-NextGen/releases/tag/v5.0) targets PandaSpigot 1.8.8 R3 on Java 17 or later. See the [changelog](CHANGELOG.md) for the accumulated fixes.
 
 To update, stop the server, replace the existing core with `ThePitGay-V.jar`, and restart fully. Keep your existing configuration and player data, and load only one copy of the core.
 
@@ -29,7 +29,7 @@ See the [NPC migration notes](docs/MYTHIC-NPC-MIGRATION.md) for embedded-library
 
 ### Performance
 
-This fork reduces repeated item parsing, shares common scoreboard calculations, avoids unnecessary enchantment menu refreshes, and releases inactive music and NPC tasks. The current core and embedded-framework build passed 482 automated tests, with one legacy Addon test skipped because its retired class is absent from the supplied Addon build. Live-server CPU, memory, and TPS improvements have not been benchmarked.
+This fork reduces repeated item parsing, shares common scoreboard calculations, avoids unnecessary enchantment menu refreshes, and releases inactive music and NPC tasks. The 5.0 build passed 488 automated tests across the core and embedded framework. One legacy test was skipped because the supplied Addon no longer includes the retired CrazyDog class. Live-server CPU, memory, and TPS improvements have not been benchmarked.
 
 ### Logging and Rollback
 
