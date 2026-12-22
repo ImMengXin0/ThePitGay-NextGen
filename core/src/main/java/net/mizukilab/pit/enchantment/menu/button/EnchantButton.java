@@ -5,15 +5,10 @@ import cn.charlotte.pit.data.PlayerProfile;
 import cn.charlotte.pit.event.StartEnchantLogicEvent;
 import cn.charlotte.pit.events.genesis.GenesisTeam;
 import cn.hutool.core.lang.func.Consumer3;
-import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.minecraft.nbt.CompoundTag;
 import net.mizukilab.pit.data.operator.SuPromise;
 import net.mizukilab.pit.data.operator.ProfileOperator;
 import net.mizukilab.pit.enchantment.info.EnchantRequest;
 import net.mizukilab.pit.enchantment.menu.MythicWellMenu;
-import net.mizukilab.pit.handlers.AnimationHandler;
 import net.mizukilab.pit.event.PitPlayerEnchantEvent;
 import net.mizukilab.pit.item.AbstractPitItem;
 import net.mizukilab.pit.item.IMythicItem;
@@ -25,7 +20,7 @@ import net.mizukilab.pit.util.PlayerUtil;
 import net.mizukilab.pit.util.PlusPlayer;
 import net.mizukilab.pit.util.Utils;
 import net.mizukilab.pit.util.chat.CC;
-import net.mizukilab.pit.util.chat.ChatComponentBuilder;
+import net.mizukilab.pit.util.chat.ItemShowcase;
 import net.mizukilab.pit.util.chat.RomanUtil;
 import net.mizukilab.pit.util.cooldown.Cooldown;
 import net.mizukilab.pit.util.inventory.InventoryUtil;
@@ -266,7 +261,7 @@ public class EnchantButton extends Button {
                     rollback.run();
                     return;
                 }
-                end(player, mythicItem);
+                saveResult(player, mythicItem);
                 finishEnchant(player, profile, mythicItem, mythicItem, false);
             } finally {
                 profile.allow();
@@ -291,8 +286,8 @@ public class EnchantButton extends Button {
         try {
             new PitPlayerEnchantEvent(player, before, result).callEvent();
             // Preserve extensions that modify the result in the post-enchant event.
-            end(player, result);
-            if (announce || result.getPrefix() != null) beginAnnounceAsync(player, result, profile);
+            ItemStack savedItem = saveResult(player, result);
+            if (announce || result.getPrefix() != null) announceAfterAnimation(player, savedItem, profile);
         } catch (Throwable failure) {
             ThePit.getInstance().getLogger().log(java.util.logging.Level.SEVERE, "Post-enchantment listener failed", failure);
         } finally {
@@ -301,23 +296,20 @@ public class EnchantButton extends Button {
             menu.getAnimationData().setEnd(true);
         }
     }
-    private void beginAnnounceAsync(Player player, IMythicItem mythicItem, PlayerProfile profile) {
+
+    private void announceAfterAnimation(Player player, ItemStack savedItem, PlayerProfile profile) {
         new BukkitRunnable() {
             final Cooldown cooldown = new Cooldown(10, TimeUnit.SECONDS);
 
             public void run() {
                 if (menu.getAnimationData().isFinished()) {
                     this.cancel();
-                    HoverEvent hover = cn.mythicland.framework.bukkit.item.v1_8_R3.ItemHoverUtil.hover(mythicItem.toItemStack());
+                    if (PlusPlayer.isPlusPlayer(player)) return;
+                    var message = ItemShowcase.mythicWell(profile.getFormattedNameWithRoman(), savedItem);
                     for (Player p : Bukkit.getOnlinePlayers()) {
-                        if (!FuncsKt.isSpecial(p)) {
-                            if (!PlusPlayer.getPlusPlayer().contains(player.getName())) {
-                                p.spigot().sendMessage(new ChatComponentBuilder(CC.translate("&d&l稀有附魔! &7" + profile.getFormattedNameWithRoman() + " &7在神话之井中获得了稀有物品: " + mythicItem.toItemStack().getItemMeta().getDisplayName() + " &e[查看]"))
-                                        .setCurrentHoverEvent(hover).create());
-                                p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 1);
-                            }
-                        }
-
+                        if (FuncsKt.isSpecial(p)) continue;
+                        p.sendMessage(message);
+                        p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 1, 1);
                     }
                 } else if (cooldown.hasExpired()) {
                     this.cancel();
@@ -326,13 +318,14 @@ public class EnchantButton extends Button {
         }.runTaskTimer(ThePit.getInstance(), 50, 5);
     }
 
-    private static void end(Player player, IMythicItem mythicItem) {
+    private static ItemStack saveResult(Player player, IMythicItem mythicItem) {
         PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
         ItemStack result = mythicItem.toItemStack();
         String encoded = InventoryUtil.serializeItemStack(result);
         if (encoded == null) throw new IllegalStateException("Failed to serialize enchanted item");
         profile.setEnchantingItem(encoded);
         IMythicItem.clearCache(result);
+        return result;
     }
 
 

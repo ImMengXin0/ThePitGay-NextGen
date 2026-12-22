@@ -5,10 +5,6 @@ import cn.charlotte.pit.data.sub.EnchantmentRecord
 import cn.charlotte.pit.event.PitKillEvent
 import cn.charlotte.pit.event.PitPlayerSpawnEvent
 import cn.charlotte.pit.event.PitProfileLoadedEvent
-import net.md_5.bungee.api.chat.BaseComponent
-import net.md_5.bungee.api.chat.HoverEvent
-import net.md_5.bungee.api.chat.TextComponent
-import net.minecraft.nbt.CompoundTag
 import net.mizukilab.pit.enchantment.param.item.WeaponOnly
 import net.mizukilab.pit.enchantment.rarity.EnchantmentRarity
 import net.mizukilab.pit.getPitProfile
@@ -18,7 +14,7 @@ import net.mizukilab.pit.parm.AutoRegister
 import net.mizukilab.pit.util.PlayerUtil
 import net.mizukilab.pit.util.Utils
 import net.mizukilab.pit.util.chat.CC
-import net.mizukilab.pit.util.chat.ChatComponentBuilder
+import net.mizukilab.pit.util.chat.ItemShowcase
 import net.mizukilab.pit.util.item.ItemBuilder
 import net.mizukilab.pit.util.item.ItemUtil
 import net.mizukilab.pit.util.random.RandomUtil
@@ -201,18 +197,9 @@ class JewelSword : IMythicItem(), Listener {
             killer.inventory.setItemInMainHand(itemStack)
 
             if (enchantment.rarity == EnchantmentRarity.RARE) {
-        val hover = cn.mythicland.framework.bukkit.item.v1_8_R3.ItemHoverUtil.hover(itemStack)
+                val message = ItemShowcase.hiddenJewel(profile.formattedName, itemStack)
                 for (p in Bukkit.getOnlinePlayers()) {
-                    p.spigot().sendMessage(
-                        *ChatComponentBuilder(
-                            CC.translate(
-                                "&d&l稀有附魔! &7" + profile.formattedName + " &7通过 &9隐藏的宝石 &7附魔晋升出物品: " + itemStack
-                                    .itemMeta.displayName + " &e[查看]"
-                            )
-                        )
-                            .setCurrentHoverEvent(hover)
-                            .create()
-                    )
+                    p.sendMessage(message)
                 }
             }
 

@@ -5,6 +5,9 @@ import cn.charlotte.pit.api.PitInternalHook;
 import cn.charlotte.pit.data.PlayerProfile;
 import cn.charlotte.pit.data.sub.PlayerEnderChest;
 import cn.charlotte.pit.data.sub.PlayerWarehouse;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.server.Bootstrap;
 import net.mizukilab.pit.config.NewConfiguration;
@@ -15,6 +18,7 @@ import net.mizukilab.pit.enchantment.UnknownEnchantment;
 import net.mizukilab.pit.enchantment.menu.MythicWellMenu;
 import net.mizukilab.pit.enchantment.param.item.WeaponOnly;
 import net.mizukilab.pit.enchantment.rarity.EnchantmentRarity;
+import net.mizukilab.pit.event.PitPlayerEnchantEvent;
 import net.mizukilab.pit.handlers.AnimationHandler;
 import net.mizukilab.pit.impl.PitInternalImpl;
 import net.mizukilab.pit.item.ItemFactor;
@@ -38,12 +42,15 @@ import org.bukkit.event.inventory.*;
 import org.bukkit.inventory.*;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.scheduler.BukkitScheduler;
+import org.bukkit.scheduler.BukkitTask;
 import org.junit.*;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 
 import java.io.PrintStream;
 import java.lang.reflect.Field;
+import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -92,6 +99,7 @@ public class MythicAnimationIntegrationTest {
         bukkit.when(() -> Bukkit.createBlockData(any(Material.class))).thenAnswer(call ->
                 ((Material) call.getArgument(0)).asBlockType().createBlockData());
         Server server = mock(Server.class);
+        when(server.getItemFactory()).thenReturn(CraftItemFactory.instance());
         bukkit.when(Bukkit::getServer).thenReturn(server);
         bukkit.when(Bukkit::getPluginManager).thenReturn(mock(PluginManager.class));
         bukkit.when(Bukkit::getScheduler).thenReturn(mock(BukkitScheduler.class));
@@ -158,6 +166,42 @@ public class MythicAnimationIntegrationTest {
         profiles = mockStatic(PlayerProfile.class);
         profiles.when(() -> PlayerProfile.getPlayerProfileByUuid(player.getUniqueId())).thenReturn(profile);
         resetInput();
+    }
+
+    @Test
+    public void rareAnnouncementShowsTheSavedSwordAfterTheAnimation() {
+        profile = spy(profile);
+        doReturn("Tester").when(profile).getFormattedNameWithRoman();
+        profiles.when(() -> PlayerProfile.getPlayerProfileByUuid(player.getUniqueId())).thenReturn(profile);
+        Player viewer = mock(Player.class);
+        when(viewer.getName()).thenReturn("Viewer");
+        bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(viewer));
+        var pluginManager = Bukkit.getPluginManager();
+        doAnswer(call -> {
+            call.<PitPlayerEnchantEvent>getArgument(0).getAfterItem().customName = "&c晋升之剑";
+            return null;
+        }).when(pluginManager).callEvent(any(PitPlayerEnchantEvent.class));
+        var scheduler = Bukkit.getScheduler();
+        when(scheduler.runTaskTimer(any(), any(Runnable.class), anyLong(), anyLong())).thenReturn(mock(BukkitTask.class));
+
+        new MythicWellMenu(player).openMenu(player);
+        clickEnchant();
+        var task = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).runTaskTimer(any(), task.capture(), anyLong(), anyLong());
+        task.getValue().run();
+        verify(viewer, never()).sendMessage(any(Component.class));
+
+        for (int tick = 0; tick <= 60; tick++) animator.run();
+        task.getValue().run();
+        var message = ArgumentCaptor.forClass(Component.class);
+        verify(viewer).sendMessage(message.capture());
+        var saved = InventoryUtil.deserializeItemStack(profile.getEnchantingItem());
+        assertEquals("稀有附魔! Tester 在神话之井中获得了稀有物品: 晋升之剑 [查看]",
+                PlainTextComponentSerializer.plainText().serialize(message.getValue()));
+        var preview = saved.asHoverEvent();
+        assertTrue(preview.value().dataComponents().containsKey(Key.key("minecraft:custom_data")));
+        assertTrue(preview.value().dataComponents().containsKey(Key.key("minecraft:lore")));
+        assertEquals(preview, message.getValue().hoverEvent());
     }
 
     @Test
