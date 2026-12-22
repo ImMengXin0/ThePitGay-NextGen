@@ -45,12 +45,12 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.player.PlayerPortalEvent;
+import org.bukkit.event.entity.EntityPortalEnterEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.BoundingBox;
 
 import java.io.InputStream;
 import java.util.*;
@@ -181,32 +181,33 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
         });
     }
 
-    @EventHandler
-    public void onJoinArea(PlayerPortalEvent event) {
-        if (event.getCause() == PlayerTeleportEvent.TeleportCause.END_PORTAL) {
-            event.setCancelled(true);
-
-            final Player player = event.getPlayer();
-            final PlayerProfile joiningProfile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
-            if (!joiningProfile.isLoaded() || joiningProfile.isTempInvUsing()) return;
-
-            if (!dataMap.containsKey(player.getUniqueId())) {
-
-                final PlayerSpireData data = new PlayerSpireData();
-                data.uuid = player.getUniqueId();
-                data.name = player.getName();
-
-                dataMap.put(player.getUniqueId(), data);
-            }
-
-            final PlayerSpireData data = dataMap.get(player.getUniqueId());
-
+    @EventHandler(ignoreCancelled = true)
+    public void onJoinArea(EntityPortalEnterEvent event) {
+        if (!isActive() || event.getPortalType() != PortalType.ENDER || !(event.getEntity() instanceof Player player)) return;
+        var config = ThePit.getInstance().getPitConfig();
+        Location a = config.getPortalPosA(), b = config.getPortalPosB(), block = event.getLocation();
+        if (a == null || b == null || a.getWorld() != block.getWorld() || b.getWorld() != block.getWorld()) return;
+        // WorldEdit includes both corner blocks. Treat only this cuboid as the local Spire entrance.
+        BoundingBox entrance = new BoundingBox(a.getBlockX(), a.getBlockY(), a.getBlockZ(),
+                b.getBlockX(), b.getBlockY(), b.getBlockZ()).expandDirectional(1, 1, 1);
+        if (!entrance.contains(block.getBlockX(), block.getBlockY(), block.getBlockZ())) return;
+        event.setCancelled(true);
+        // Finish the block collision before moving the player. Repeated contacts share the temp-inventory guard.
+        runEventTask(() -> {
+            if (!player.isOnline() || player.isDead() || player.getWorld() != block.getWorld()) return;
+            PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
+            if (!profile.isLoaded() || profile.isTempInvUsing()) return;
+            PlayerSpireData data = dataMap.computeIfAbsent(player.getUniqueId(), id -> {
+                PlayerSpireData created = new PlayerSpireData();
+                created.uuid = id;
+                created.name = player.getName();
+                return created;
+            });
             data.floor = 0;
             data.inArea = true;
             data.soul = 0;
 
             player.closeInventory();
-            final PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
             profile.setTempInvUsing(true);
             profile.setInventory(PlayerInv.fromPlayerInventory(player.getInventory()));
             profile.getEnderChest().snapshot();
@@ -216,7 +217,7 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
             PlayerUtil.resetPlayer(player, true, true);
             this.giveInvSets(player);
             this.teleportPlayer(player, data);
-        }
+        });
     }
 
     @EventHandler

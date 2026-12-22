@@ -19,6 +19,7 @@ import nya.Skip;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.PortalType;
 import org.bukkit.block.Block;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
@@ -45,11 +46,13 @@ import java.util.concurrent.TimeUnit;
 public class ProtectListener implements Listener {
 
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerInteract(PlayerInteractEvent event) {
         Block clickedBlock = event.getClickedBlock();
-        if ((event.getAction().equals(Action.RIGHT_CLICK_BLOCK) || event.getAction().equals(Action.PHYSICAL)) && clickedBlock != null && Utils.check(clickedBlock.getType())
-        ) {
+        if (clickedBlock == null || (event.getAction() != Action.RIGHT_CLICK_BLOCK && event.getAction() != Action.PHYSICAL)) return;
+        Material type = clickedBlock.getType();
+        if (Utils.check(type) || type == Material.END_PORTAL_FRAME || type == Material.END_PORTAL
+                || type == Material.NETHER_PORTAL || type == Material.END_GATEWAY) {
             event.setCancelled(true);
         }
     }
@@ -59,9 +62,30 @@ public class ProtectListener implements Listener {
         event.setCancelled(true);
     }
 
-    @EventHandler(priority = EventPriority.LOW)
+    // Paper fires this before portal charging, end credits or destination lookup.
+    // This also catches items and pearls entering an end gateway.
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPortalContact(EntityPortalEnterEvent event) {
+        if (event.getPortalType() != PortalType.CUSTOM) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onPortalEnter(PlayerPortalEvent event) {
         event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onEntityPortal(EntityPortalEvent event) {
+        if (event.getPortalType() != PortalType.CUSTOM) event.setCancelled(true);
+    }
+
+    // Gateways use the teleport handler list, separate from PlayerPortalEvent.
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPortalTeleport(PlayerTeleportEvent event) {
+        switch (event.getCause()) {
+            case NETHER_PORTAL, END_PORTAL, END_GATEWAY -> event.setCancelled(true);
+            default -> { }
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
