@@ -17,8 +17,10 @@ import net.mizukilab.pit.enchantment.param.item.WeaponOnly;
 import net.mizukilab.pit.enchantment.rarity.EnchantmentRarity;
 import net.mizukilab.pit.handlers.AnimationHandler;
 import net.mizukilab.pit.impl.PitInternalImpl;
+import net.mizukilab.pit.item.ItemFactor;
 import net.mizukilab.pit.item.MythicColor;
 import net.mizukilab.pit.item.type.MythicBook;
+import net.mizukilab.pit.item.type.MythicEnchantingTable;
 import net.mizukilab.pit.item.type.mythic.MythicSwordItem;
 import net.mizukilab.pit.util.ParticleUtil;
 import net.mizukilab.pit.util.inventory.InventoryUtil;
@@ -26,6 +28,7 @@ import net.mizukilab.pit.util.menu.ButtonListener;
 import net.mizukilab.pit.util.menu.Menu;
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.craftbukkit.inventory.CraftInventory;
 import org.bukkit.craftbukkit.inventory.CraftInventoryCustom;
 import org.bukkit.craftbukkit.inventory.CraftItemFactory;
@@ -57,6 +60,9 @@ public class MythicAnimationIntegrationTest {
     private MockedConstruction<PlayerEnderChest> enderChests;
     private PitInternalHook previousApi;
     private boolean previousRapid;
+    private World world;
+    private Block block;
+    private BlockData original;
     private Player player;
     private PlayerProfile profile;
     private AnimationHandler animator;
@@ -83,6 +89,8 @@ public class MythicAnimationIntegrationTest {
         particles.when(() -> ParticleUtil.getColorFromMythicColor(anyString())).thenReturn(new int[]{255, 0, 0});
         bukkit.when(Bukkit::isPrimaryThread).thenReturn(true);
         bukkit.when(Bukkit::getItemFactory).thenReturn(CraftItemFactory.instance());
+        bukkit.when(() -> Bukkit.createBlockData(any(Material.class))).thenAnswer(call ->
+                ((Material) call.getArgument(0)).asBlockType().createBlockData());
         Server server = mock(Server.class);
         bukkit.when(Bukkit::getServer).thenReturn(server);
         bukkit.when(Bukkit::getPluginManager).thenReturn(mock(PluginManager.class));
@@ -99,13 +107,18 @@ public class MythicAnimationIntegrationTest {
         previousRapid = NewConfiguration.INSTANCE.getRapidEnchanting();
         NewConfiguration.INSTANCE.setRapidEnchanting(false);
 
-        World world = mock(World.class);
-        Block block = mock(Block.class);
-        when(block.getType()).thenReturn(Material.STONE);
+        world = mock(World.class);
+        block = mock(Block.class);
+        original = Material.OAK_STAIRS.createBlockData();
+        when(block.getBlockData()).thenReturn(original);
+        when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(true);
         when(world.getBlockAt(any(Location.class))).thenReturn(block);
         PitWorldConfig config = mock(PitWorldConfig.class);
         when(config.getEnchantLocation()).thenReturn(new Location(world, 0, 100, 0));
         when(plugin.getPitConfig()).thenReturn(config);
+        ItemFactor items = new ItemFactor();
+        items.registerItem(new MythicEnchantingTable());
+        when(plugin.getItemFactor()).thenReturn(items);
         animator = new AnimationHandler();
         when(plugin.getAnimator()).thenReturn(animator);
         EnchantmentFactor factor = new EnchantmentFactor();
@@ -114,6 +127,7 @@ public class MythicAnimationIntegrationTest {
         when(plugin.getEnchTable()).thenReturn(new EnchantmentTable(factor));
 
         player = mock(Player.class);
+        when(player.getWorld()).thenReturn(world);
         when(player.getUniqueId()).thenReturn(UUID.randomUUID());
         when(player.getName()).thenReturn("AnimatorTester");
         when(player.isOnline()).thenReturn(true);
@@ -144,6 +158,38 @@ public class MythicAnimationIntegrationTest {
         profiles = mockStatic(PlayerProfile.class);
         profiles.when(() -> PlayerProfile.getPlayerProfileByUuid(player.getUniqueId())).thenReturn(profile);
         resetInput();
+    }
+
+    @Test
+    public void emptyWellRotatesPreviewsAndRestoresBlockDataWithoutLegacyConversions() {
+        profile.setEnchantingItem(null);
+        profile.setEnchantingBook(null);
+        PitInternalImpl.INSTANCE.openMythicWellMenu(player);
+        assertEquals(Material.GOLDEN_SWORD, view.getTopInventory().getItem(23).getType());
+        assertEquals(Material.ENCHANTING_TABLE, view.getTopInventory().getItem(25).getType());
+        verify(player, times(8)).sendBlockChange(any(Location.class), glass(Material.WHITE_STAINED_GLASS));
+        for (int tick = 0; tick <= 8; tick++) animator.run();
+        assertEquals(Material.BOW, view.getTopInventory().getItem(23).getType());
+        player.closeInventory();
+        verify(player, times(8)).sendBlockChange(any(Location.class), same(original));
+        // Both legacy calls initialize CraftLegacy on the server thread, even for white glass.
+        verify(player, never()).sendBlockChange(any(Location.class), any(Material.class), anyByte());
+        verify(block, never()).getData();
+    }
+
+    @Test
+    public void closingRemoteWellDoesNotReadUnloadedBlocks() {
+        when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(false);
+        PitInternalImpl.INSTANCE.openMythicWellMenu(player);
+        assertTrue(Menu.find(player) instanceof MythicWellMenu);
+        player.closeInventory();
+        assertNull(Menu.find(player));
+        verify(world, never()).getBlockAt(any(Location.class));
+        verify(block, never()).getBlockData();
+    }
+
+    private static BlockData glass(Material type) {
+        return argThat(data -> data != null && data.getMaterial() == type);
     }
 
     private void resetInput() {
@@ -201,7 +247,8 @@ public class MythicAnimationIntegrationTest {
         assertEquals(Material.GOLDEN_SWORD, view.getTopInventory().getItem(20).getType());
         assertEquals(5, view.getTopInventory().getItem(23).getAmount());
         assertSame(data, animator.getAnimations().get(player.getUniqueId()));
-        verify(player, atLeastOnce()).sendBlockChange(any(Location.class), eq(Material.WHITE_STAINED_GLASS), anyByte());
+        verify(player, atLeastOnce()).sendBlockChange(any(Location.class), glass(Material.RED_STAINED_GLASS));
+        verify(player, never()).sendBlockChange(any(Location.class), any(Material.class), anyByte());
         verify(player, atLeastOnce()).playSound(any(Location.class), eq(Sound.ENTITY_PLAYER_LEVELUP), anyFloat(), anyFloat());
     }
 
@@ -300,7 +347,7 @@ public class MythicAnimationIntegrationTest {
         try (var inventoryUtil = mockStatic(InventoryUtil.class, CALLS_REAL_METHODS)) {
             for (int i = 0; i < 200; i++) animator.run();
             inventoryUtil.verify(() -> InventoryUtil.deserializeItemStack(anyString()), never());
-            verify(player, never()).sendBlockChange(any(Location.class), any(Material.class), anyByte());
+            verify(player, never()).sendBlockChange(any(Location.class), any(BlockData.class));
             verify(player, never()).updateInventory();
             MythicSwordItem replacement = new MythicSwordItem();
             replacement.setColor(MythicColor.BLUE);
@@ -308,7 +355,7 @@ public class MythicAnimationIntegrationTest {
             profile.setEnchantingItem(encoded);
             for (int i = 0; i < 20; i++) animator.run();
             inventoryUtil.verify(() -> InventoryUtil.deserializeItemStack(encoded), times(1));
-            verify(player, times(8)).sendBlockChange(any(Location.class), eq(Material.WHITE_STAINED_GLASS), eq(MythicColor.BLUE.getColorByte()));
+            verify(player, times(8)).sendBlockChange(any(Location.class), glass(Material.BLUE_STAINED_GLASS));
         }
     }
 

@@ -10,10 +10,6 @@ import net.mizukilab.pit.enchantment.menu.button.*;
 import net.mizukilab.pit.handlers.AnimationHandler;
 import net.mizukilab.pit.item.IMythicItem;
 import net.mizukilab.pit.item.MythicColor;
-import net.mizukilab.pit.item.type.mythic.MagicFishingRod;
-import net.mizukilab.pit.item.type.mythic.MythicBowItem;
-import net.mizukilab.pit.item.type.mythic.MythicLeggingsItem;
-import net.mizukilab.pit.item.type.mythic.MythicSwordItem;
 import net.mizukilab.pit.util.PlayerUtil;
 import net.mizukilab.pit.util.PublicUtil;
 import net.mizukilab.pit.util.Utils;
@@ -34,8 +30,6 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -53,22 +47,6 @@ public class MythicWellMenu extends Menu {
     private final int CLICK_SLOT = 25;
     private final MythicWellMenu instance;
     private AnimationHandler.AnimationData animationData;
-
-    static ItemStack[] stacks = null;
-
-    static {
-        List<ItemStack> stacksList = new ArrayList<>();
-        stacksList.add(new MythicSwordItem().toItemStack());
-        stacksList.add(new MythicBowItem().toItemStack());
-        stacksList.add(new MagicFishingRod().toItemStack());
-        MythicLeggingsItem mythicLeggingsItem = new MythicLeggingsItem();
-        for (MythicColor color : MythicColor.values()) {
-            mythicLeggingsItem.color = color;
-            stacksList.add(mythicLeggingsItem.toItemStack());
-        }
-        stacks = stacksList.toArray(new ItemStack[0]);
-    }
-
 
     public MythicWellMenu(Player player) {
         this.instance = this;
@@ -263,9 +241,9 @@ public class MythicWellMenu extends Menu {
                 button.put(26, new EnchantmentDisplayButton(1));
                 button.put(35, new EnchantmentDisplayButton(2));
             } else {
-                int currentTick = (int) (Utils.toUnsignedInt(animationData.getAnimationGlobalTick()) / 8L);
                 if (!button.containsKey(CLICK_SLOT - 2)) {
-                    button.put(CLICK_SLOT - 2, new DisplayButton(stacks[currentTick % stacks.length], true));
+                    ItemStack preview = ThePit.getInstance().getAnimator().previewAt(animationData.getAnimationGlobalTick());
+                    button.put(CLICK_SLOT - 2, new DisplayButton(preview, true));
                 }
                 button.put(CLICK_SLOT, new EnchantButton(enchantingItem, this));
             }

@@ -1,6 +1,7 @@
 package net.mizukilab.pit.platform.paper;
 
 import org.bukkit.Material;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.inventory.ItemStack;
 
 /** Converts data values from game templates into the flattened material names. */
@@ -11,6 +12,15 @@ public final class LegacyItemData {
             "PURPLE_DYE", "CYAN_DYE", "LIGHT_GRAY_DYE", "GRAY_DYE", "PINK_DYE", "LIME_DYE", "YELLOW_DYE",
             "LIGHT_BLUE_DYE", "MAGENTA_DYE", "ORANGE_DYE", "BONE_MEAL"};
     private LegacyItemData() {}
+
+    /** Same color order as the inventory panes, without invoking CraftLegacy. */
+    public static BlockData[] createStainedGlassPalette() {
+        BlockData[] glass = new BlockData[COLORS.length];
+        for (int i = 0; i < glass.length; i++) {
+            glass[i] = Material.valueOf(COLORS[i] + "_STAINED_GLASS").createBlockData();
+        }
+        return glass;
+    }
 
     public static void apply(ItemStack item, int data) {
         String type = item.getType().name();

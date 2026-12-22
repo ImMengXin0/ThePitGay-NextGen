@@ -9,6 +9,11 @@ import net.mizukilab.pit.config.NewConfiguration;
 import net.mizukilab.pit.config.PitWorldConfig;
 import net.mizukilab.pit.enchantment.menu.MythicWellMenu;
 import net.mizukilab.pit.item.MythicColor;
+import net.mizukilab.pit.item.type.mythic.MagicFishingRod;
+import net.mizukilab.pit.item.type.mythic.MythicBowItem;
+import net.mizukilab.pit.item.type.mythic.MythicLeggingsItem;
+import net.mizukilab.pit.item.type.mythic.MythicSwordItem;
+import net.mizukilab.pit.platform.paper.LegacyItemData;
 import net.mizukilab.pit.util.ParticleUtil;
 import net.mizukilab.pit.util.inventory.InventoryUtil;
 import net.mizukilab.pit.util.item.ItemUtil;
@@ -16,12 +21,11 @@ import net.mizukilab.pit.util.menu.Menu;
 import nya.Skip;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.Sound;
-import org.bukkit.block.Block;
+import org.bukkit.World;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,12 +34,34 @@ import java.util.concurrent.ConcurrentHashMap;
  * @Author: EmptyIrony
  * @Date: 2021/2/11 21:10
  */
-@Getter
 @Skip
 public class AnimationHandler implements Runnable {
 
+    @Getter
     private final Map<UUID, AnimationData> animations = new ConcurrentHashMap<>();
+    @Getter
     private final Location[] animationLocations;
+    // Built once during plugin enable, after configuration and item registration.
+    private final BlockData[] glass = LegacyItemData.createStainedGlassPalette();
+    private final ItemStack[] previews = createPreviews();
+
+    private static ItemStack[] createPreviews() {
+        List<ItemStack> items = new ArrayList<>();
+        items.add(new MythicSwordItem().toItemStack());
+        items.add(new MythicBowItem().toItemStack());
+        items.add(new MagicFishingRod().toItemStack());
+        MythicLeggingsItem leggings = new MythicLeggingsItem();
+        for (MythicColor color : MythicColor.values()) {
+            leggings.color = color;
+            items.add(leggings.toItemStack());
+        }
+        return items.toArray(ItemStack[]::new);
+    }
+
+    public ItemStack previewAt(int tick) {
+        return previews[Integer.divideUnsigned(tick, 8) % previews.length].clone();
+    }
+
     public AnimationData holdOrGetAnimation(Player player){
         return animations.compute(player.getUniqueId(), (id, data) ->
                 data == null || data.getPlayer() != player ? new AnimationData(player) : data);
@@ -108,9 +134,7 @@ public class AnimationHandler implements Runnable {
                     }
 
                     if (!Objects.equals(data.finishedColor, foundColor)) {
-                        for (Location location : animationLocations) {
-                            player.sendBlockChange(location, Material.WHITE_STAINED_GLASS, foundColor.getColorByte());
-                        }
+                        sendRing(player, foundColor.getColorByte());
                         data.finishedColor = foundColor;
                     }
                     continue;
@@ -136,11 +160,11 @@ public class AnimationHandler implements Runnable {
 
                     if (data.animationTick > 0) {
                         int prevIndex = (realTick - 1 + 8) % 8;
-                        data.player.sendBlockChange(animationLocations[prevIndex], Material.WHITE_STAINED_GLASS, (byte) 0);
+                        sendGlass(player1, animationLocations[prevIndex], 0);
                     }
 
                     Location location = animationLocations[realTick];
-                    data.player.sendBlockChange(location, Material.WHITE_STAINED_GLASS, data.color);
+                    sendGlass(player1, location, data.color);
                 }
                 data.animationTick++;
             }
@@ -153,9 +177,7 @@ public class AnimationHandler implements Runnable {
             byte[] colors = {14, 1, 4, 5, 11, 10, 6, 0};
             byte currentColor = colors[tick % colors.length];
 
-            for (Location location : animationLocations) {
-                player.sendBlockChange(location, Material.WHITE_STAINED_GLASS, currentColor);
-            }
+            sendRing(player, currentColor);
             if (tick % 3 == 0) {
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1.5F + (tick / 3) * 0.1F);
                 spawnParticles(player, "SPELL_MOB", foundColor);
@@ -163,7 +185,7 @@ public class AnimationHandler implements Runnable {
         } else if (tick <= 35) {
             int rotationIndex = ((tick - 12) / 3) % 8;
             sendStart(player);
-            player.sendBlockChange(animationLocations[rotationIndex], Material.WHITE_STAINED_GLASS, foundColor.getColorByte());
+            sendGlass(player, animationLocations[rotationIndex], foundColor.getColorByte());
 
             if ((tick - 12) % 3 == 0) {
                 float pitch = 0.5F + ((tick - 12) / 3) * 0.15F;
@@ -174,7 +196,7 @@ public class AnimationHandler implements Runnable {
             int burstIndex = ((tick - 36) / 3) % 8;
 
             for (int i = 0; i <= burstIndex; i++) {
-                player.sendBlockChange(animationLocations[i], Material.WHITE_STAINED_GLASS, foundColor.getColorByte());
+                sendGlass(player, animationLocations[i], foundColor.getColorByte());
             }
 
             if ((tick - 36) % 3 == 0) {
@@ -193,9 +215,7 @@ public class AnimationHandler implements Runnable {
             if (!data.finished) {
                 data.finished = true;
 
-                for (Location location : animationLocations) {
-                    player.sendBlockChange(location, Material.WHITE_STAINED_GLASS, foundColor.getColorByte());
-                }
+                sendRing(player, foundColor.getColorByte());
 
                 data.finishedColor = foundColor;
                 player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1, 1.0F);
@@ -262,15 +282,28 @@ public class AnimationHandler implements Runnable {
     public void sendReset(Player player) {
         AnimationData data = animations.get(player.getUniqueId());
         if (data != null) data.finishedColor = null;
+        World world = player.getWorld();
         for (Location location : animationLocations) {
-            Block block = location.getBlock();
-            player.sendBlockChange(location, block.getType(), block.getData());
+            // A mobile well can be opened far away. Never load its chunks just to undo a visual.
+            if (world != location.getWorld() || !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) continue;
+            player.sendBlockChange(location, location.getBlock().getBlockData());
         }
     }
 
     public void sendStart(Player player) {
+        sendRing(player, 0);
+    }
+
+    private void sendRing(Player player, int color) {
         for (Location location : animationLocations) {
-            player.sendBlockChange(location, Material.WHITE_STAINED_GLASS, (byte) 0);
+            sendGlass(player, location, color);
+        }
+    }
+
+    private void sendGlass(Player player, Location location, int color) {
+        // The deprecated Material + byte overload initializes Paper's full legacy conversion tables.
+        if (player.getWorld() == location.getWorld()) {
+            player.sendBlockChange(location, glass[color]);
         }
     }
 
