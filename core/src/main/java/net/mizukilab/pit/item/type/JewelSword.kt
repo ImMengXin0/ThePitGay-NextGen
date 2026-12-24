@@ -164,27 +164,27 @@ class JewelSword : IMythicItem(), Listener {
         sword.killed += 1
 
         if (sword.killed >= KILL_TARGET) {
-            val rare = RandomUtil.hasSuccessfullyByChance(0.05)
-            val list = ThePit.getInstance()
-                .enchantmentFactor
-                .enchantments
-                .filter {
-                    it.javaClass.getAnnotation(WeaponOnly::class.java) != null
-                }
-                .filter {
-                    if (rare) it.rarity == EnchantmentRarity.RARE else it.rarity == EnchantmentRarity.NORMAL
-                }
-
-            val enchant = list[RandomUtil.random.nextInt(list.size)]
-
-            val enchantment = enchant.javaClass.newInstance()
+            val candidates = ThePit.getInstance().enchantmentFactor.enchantments.filter {
+                it.javaClass.isAnnotationPresent(WeaponOnly::class.java) && it.maxEnchantLevel > 0 &&
+                    (it.rarity == EnchantmentRarity.RARE || it.rarity == EnchantmentRarity.NORMAL)
+            }
+            if (candidates.isEmpty()) {
+                killer.sendMessage("§c暂无可用的武器附魔，已保留原剑和进度，请稍后再试。")
+                return
+            }
+            val rarity = if (RandomUtil.hasSuccessfullyByChance(0.05)) EnchantmentRarity.RARE else EnchantmentRarity.NORMAL
+            // Adapters can require constructor arguments and share state with the registered listener.
+            val enchantment = candidates.filter { it.rarity == rarity }.ifEmpty { candidates }.random()
 
             val newSword = MythicSwordItem().also {
                 it.tier = 1
                 it.maxLive = Random.nextInt(5) + 5
                 it.live = it.maxLive
-                it.color = color
-                it.enchantments[enchantment] = min(3, enchant.maxEnchantLevel)
+                it.uuid = sword.uuid?.takeUnless { id -> id == UUID(0L, 1L) } ?: UUID.randomUUID()
+                it.color = sword.color
+                it.customName = sword.customName
+                it.version = sword.version
+                it.enchantments[enchantment] = min(3, enchantment.maxEnchantLevel)
 
                 it.enchantmentRecords += EnchantmentRecord(
                     killer.name,
@@ -194,6 +194,7 @@ class JewelSword : IMythicItem(), Listener {
             }
 
             val itemStack = newSword.toItemStack()
+            IMythicItem.clearCache(item)
             killer.inventory.setItemInMainHand(itemStack)
 
             if (enchantment.rarity == EnchantmentRarity.RARE) {

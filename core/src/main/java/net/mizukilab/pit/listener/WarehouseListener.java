@@ -2,6 +2,7 @@ package net.mizukilab.pit.listener;
 
 import cn.charlotte.pit.data.PlayerProfile;
 import cn.charlotte.pit.data.sub.PlayerWarehouse;
+import net.mizukilab.pit.data.operator.PackedOperator;
 import net.mizukilab.pit.parm.AutoRegister;
 import net.mizukilab.pit.util.item.ItemUtil;
 import org.bukkit.Sound;
@@ -21,7 +22,7 @@ public class WarehouseListener implements Listener {
     private boolean owns(Player player, Inventory inventory) {
         if (!(inventory.getHolder() instanceof PlayerWarehouse.WarehouseHolder holder)) return false;
         PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
-        return profile.isLoaded() && profile.getWarehouse() == holder.getOwner()
+        return profile.isLoaded() && !profile.isTempInvUsing() && profile.getWarehouse() == holder.getOwner()
                 && inventory.equals(holder.getInventory());
     }
 
@@ -87,7 +88,10 @@ public class WarehouseListener implements Listener {
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (event.getPlayer() instanceof Player player && owns(player, event.getInventory())) {
-            PlayerProfile.getPlayerProfileByUuid(player.getUniqueId()).save(player);
+            var profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
+            if (profile.toOperator() instanceof PackedOperator operator && operator.profile() == profile) {
+                operator.queueOnlineSave(player);
+            }
         }
     }
 

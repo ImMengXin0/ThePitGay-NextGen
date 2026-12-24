@@ -28,6 +28,7 @@ import net.mizukilab.pit.item.type.MythicEnchantingTable;
 import net.mizukilab.pit.item.type.mythic.MythicSwordItem;
 import net.mizukilab.pit.util.ParticleUtil;
 import net.mizukilab.pit.util.inventory.InventoryUtil;
+import net.mizukilab.pit.util.menu.Button;
 import net.mizukilab.pit.util.menu.ButtonListener;
 import net.mizukilab.pit.util.menu.Menu;
 import org.bukkit.*;
@@ -51,6 +52,7 @@ import org.mockito.MockedStatic;
 import java.io.PrintStream;
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -306,6 +308,49 @@ public class MythicAnimationIntegrationTest {
         assertFullAnimation(menu);
         assertEquals(98000, profile.getCoins(), 0);
         verify(player, times(1)).openInventory(any(Inventory.class));
+    }
+
+    @Test
+    public void failedReopenReleasesAnimationWithoutLosingTheCommittedResult() {
+        MythicWellMenu well = new MythicWellMenu(player);
+        well.openMenu(player);
+        clickEnchant();
+        String result = profile.getEnchantingItem();
+        var task = ArgumentCaptor.forClass(Runnable.class);
+        player.closeInventory();
+        verify(Bukkit.getScheduler()).runTask(any(), task.capture());
+        doThrow(new IllegalStateException("reopen rejected")).when(player).openInventory(any(Inventory.class));
+        assertThrows(IllegalStateException.class, task.getValue()::run);
+        assertNull(Menu.find(player));
+        assertFalse(animator.getAnimations().containsKey(player.getUniqueId()));
+        assertTrue(well.getAnimationData().isFinished());
+        assertEquals(result, profile.getEnchantingItem());
+    }
+
+    @Test
+    public void replacingWellWhileItsReopenIsPendingReleasesOnlyTheOldAnimation() {
+        MythicWellMenu well = new MythicWellMenu(player);
+        well.openMenu(player);
+        clickEnchant();
+        String result = profile.getEnchantingItem();
+        var task = ArgumentCaptor.forClass(Runnable.class);
+        player.closeInventory();
+        verify(Bukkit.getScheduler()).runTask(any(), task.capture());
+        assertFalse(well.getAnimationData().isFinished());
+
+        Menu replacement = new Menu() {
+            public String getTitle(Player viewer) { return "Next"; }
+            public Map<Integer, Button> getButtons(Player viewer) {
+                return Map.of();
+            }
+        };
+        replacement.openMenu(player);
+        task.getValue().run();
+        assertSame(replacement, Menu.find(player, view.getTopInventory()));
+        assertFalse(animator.getAnimations().containsKey(player.getUniqueId()));
+        assertTrue(well.getAnimationData().isFinished());
+        assertEquals(result, profile.getEnchantingItem());
+        assertEquals(99000, profile.getCoins(), 0);
     }
 
     @Test

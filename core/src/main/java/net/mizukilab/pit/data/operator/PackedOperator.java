@@ -136,13 +136,53 @@ public class PackedOperator implements IOperator {
     volatile boolean fireExit = false;
     volatile boolean quitFlag = false;
 
+    private record OnlineSave(PlayerProfile owner, Runnable write) {}
+    private OnlineSave queuedSave;
+
+    /** Coalesce repeated closes without marking the player as quitting. */
+    public void queueOnlineSave(Player player) {
+        PlayerProfile owner = profile;
+        if (!owner.isLoaded() || quitFlag || fireExit || !player.getUniqueId().equals(owner.getPlayerUuid())) return;
+        var save = new OnlineSave(owner, owner.captureOnlineSave(player));
+        synchronized (operations) {
+            if (queuedSave == null) operations.add(this::writeOnlineSave);
+            queuedSave = save;
+        }
+    }
+
+    private void writeOnlineSave() {
+        OnlineSave save;
+        synchronized (operations) {
+            save = queuedSave;
+            queuedSave = null;
+        }
+        if (profile != save.owner() || !isLoaded() || quitFlag || fireExit) return;
+        try {
+            save.write().run();
+            nextSaveAttemptAt = 0;
+        } catch (RuntimeException failure) {
+            synchronized (operations) {
+                if (queuedSave == null && !quitFlag && !fireExit && profile == save.owner()) {
+                    queuedSave = save;
+                    operations.add(this::writeOnlineSave);
+                    nextSaveAttemptAt = System.currentTimeMillis() + 5000;
+                }
+            }
+            pit.getLogger().log(java.util.logging.Level.WARNING, "Online save failed for " + save.owner().getUuid(), failure);
+        }
+    }
+
     //为了防止掉数据做的妥协
     public synchronized boolean save(boolean fireExit, boolean quitFlag) {
-        if (!this.quitFlag) {
-            pending(this::saveProfile);
-            this.quitFlag = true;
+        synchronized (operations) {
+            if (!this.quitFlag) {
+                this.quitFlag = true;
+                // An online retry has been superseded; never delay the final quit save behind it.
+                if (queuedSave != null) nextSaveAttemptAt = 0;
+                pending(this::saveProfile);
+            }
+            this.fireExit = fireExit;
         }
-        this.fireExit = fireExit;
         return true;
     }
 

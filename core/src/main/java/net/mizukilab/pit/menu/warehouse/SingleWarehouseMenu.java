@@ -38,6 +38,10 @@ public class SingleWarehouseMenu extends Menu {
             player.sendMessage("§c档案尚未加载，请稍后再试。");
             return;
         }
+        if (profile.isTempInvUsing()) {
+            player.sendMessage("§c使用临时背包时无法打开寄存箱。");
+            return;
+        }
         Inventory warehouse = profile.getWarehouse().getWarehouse(warehouseId);
         player.openInventory(warehouse);
     }

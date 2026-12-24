@@ -1,11 +1,15 @@
 package net.mizukilab.pit.listener;
 
 import cn.charlotte.pit.data.PlayerProfile;
+import cn.charlotte.pit.data.sub.PlayerEnderChest;
 import cn.charlotte.pit.data.sub.PlayerWarehouse;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityEquipment;
 import net.minecraft.world.entity.player.Abilities;
 import net.mizukilab.pit.PaperTestBootstrap;
+import net.mizukilab.pit.util.inventory.InventoryUtil;
 import net.mizukilab.pit.util.item.ItemBuilder;
 import org.bukkit.*;
 import org.bukkit.craftbukkit.inventory.*;
@@ -81,6 +85,75 @@ public class WarehouseStorageTest {
         assertEquals(Material.BLACK_STAINED_GLASS_PANE, restored.getWarehouse(1).getItem(0).getType());
         assertEquals(storage.serialize(), restored.serialize());
     }
+    @Test public void badWarehousePageCannotTurnOtherPagesIntoAnEmptySave() throws Exception {
+        var mapper = new ObjectMapper();
+        String valid = "0#" + InventoryUtil.serializeItemStack(item(12));
+        String damaged = mapper.writeValueAsString(java.util.Map.of("content", valid + "|0#??"));
+        assertThrows(JsonMappingException.class, () -> mapper.readValue(damaged, PlayerWarehouse.class));
+        assertThrows(JsonMappingException.class, () -> mapper.readValue("{}", PlayerWarehouse.class));
+        assertThrows(JsonMappingException.class, () -> mapper.readValue("{\"content\":null}", PlayerWarehouse.class));
+        var stored = mapper.readValue(mapper.writeValueAsString(java.util.Map.of("content", valid)), PlayerWarehouse.class);
+        assertEquals(12, stored.getWarehouse(1).getItem(0).getAmount());
+    }
+
+    @Test public void badEnderChestCannotTurnIntoAMissingChest() throws Exception {
+        var mapper = new ObjectMapper();
+        assertThrows(JsonMappingException.class, () -> mapper.readValue("{\"content\":\"0#??\"}", PlayerEnderChest.class));
+        assertThrows(JsonMappingException.class, () -> mapper.readValue("{\"content\":false}", PlayerEnderChest.class));
+        var chest = new PlayerEnderChest();
+        chest.getInventory().setItem(53, item(5));
+        var restored = mapper.readValue(mapper.writeValueAsString(chest), PlayerEnderChest.class);
+        assertEquals(item(5), restored.getInventory().getItem(53));
+    }
+
+    @Test public void warehouseRejectsRealOverflowButAcceptsOldEmptyPadding() {
+        var page = new ItemStack[54];
+        page[44] = item(9);
+        String padded = InventoryUtil.itemsToString(page);
+        assertEquals(9, PlayerWarehouse.deserialization(padded).getWarehouse(1).getItem(44).getAmount());
+        page[45] = item(7);
+        assertThrows(IllegalArgumentException.class, () -> PlayerWarehouse.deserialization(InventoryUtil.itemsToString(page)));
+        assertThrows(IllegalArgumentException.class, () -> PlayerWarehouse.deserialization("|".repeat(10) + padded));
+    }
+
+    @Test public void saveFailuresPropagateInsteadOfEmittingIncompleteStorage() {
+        var mapper = new ObjectMapper();
+        Inventory unavailable = mock(Inventory.class);
+        when(unavailable.getContents()).thenThrow(new IllegalStateException("unavailable"));
+        when(unavailable.getItem(anyInt())).thenThrow(new IllegalStateException("unavailable"));
+        storage.getWarehouses().put(1, unavailable);
+        var chest = new PlayerEnderChest();
+        chest.setInventory(unavailable);
+        assertThrows(JsonMappingException.class, () -> mapper.writeValueAsString(storage));
+        assertThrows(JsonMappingException.class, () -> mapper.writeValueAsString(chest));
+    }
+
+    @Test public void relockingAnOccupiedEnderRowNeverReplacesTheItemWithGlass() throws Exception {
+        var chest = new PlayerEnderChest();
+        var profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
+        when(profile.getEnderChestRow()).thenReturn(3);
+        chest.getInventory().setItem(38, item(21));
+        chest.openEnderChest(player);
+        verify(player, never()).openInventory(any(Inventory.class));
+        var mapper = new ObjectMapper();
+        var restored = mapper.readValue(mapper.writeValueAsString(chest), PlayerEnderChest.class);
+        when(profile.getEnderChestRow()).thenReturn(5);
+        restored.openEnderChest(player);
+        verify(player).openInventory(restored.getInventory());
+        assertEquals(item(21), restored.getInventory().getItem(38));
+    }
+
+    @Test public void realChestRecognizesTheOpenedCraftWrapperEvenWithADifferentTitle() {
+        var chest = new PlayerEnderChest();
+        var top = new CraftInventory(((CraftInventory) chest.getInventory()).getInventory());
+        var opened = view(top);
+        when(opened.getTitle()).thenReturn("另一个标题");
+        var hotbar = new InventoryClickEvent(opened, InventoryType.SlotType.CONTAINER, 1,
+                ClickType.NUMBER_KEY, InventoryAction.HOTBAR_SWAP, 0);
+        new EnderChestListener().onInvClick(hotbar);
+        assertTrue(hotbar.isCancelled());
+    }
+
     @Test public void leftAndShiftClicksDepositAndWithdrawExactlyOnce() {
         backpack.setItem(0, item(37));
         var top = storage.getWarehouse(1);

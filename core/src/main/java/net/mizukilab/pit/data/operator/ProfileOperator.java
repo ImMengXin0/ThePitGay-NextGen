@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.Optional;
@@ -241,26 +242,28 @@ public class ProfileOperator implements IProfilerOperator {
             Bukkit.getScheduler().runTask(instance, this::doSaveProfiles);
             return;
         }
+        var pending = new ArrayDeque<PackedOperator>();
         operators.forEachValue(operator -> {
-            Player lastBoundPlayer = operator.lastBoundPlayer;
-            if (!operator.isLoaded() || lastBoundPlayer == null || !lastBoundPlayer.isOnline()
-                    || !operator.profile().isLogin()) return;
-            operator.profile().setInventory(net.mizukilab.pit.util.inventory.InventoryUtil.playerInventoryFromPlayer(lastBoundPlayer));
-            operator.pendingIfLoaded(i -> {
-                if (lastBoundPlayer != null && lastBoundPlayer.isOnline() && !(operator.quitFlag || operator.fireExit)) {
-                    if (i.disallow() != i) {
-                        return;
-                    }
-                    try {
-                        // Inventory was captured on the server thread above.
-                        i.save(null);
-                    } finally {
-                        i.allow();
-                    }
-                }
-            });
+            if (operator.isLoaded() && operator.profile().isLogin()) pending.add(operator);
         });
+        captureNext(pending);
+    }
 
+    // Limit main-thread encoding work to one player per tick.
+    private void captureNext(ArrayDeque<PackedOperator> pending) {
+        while (!pending.isEmpty()) {
+            PackedOperator operator = pending.removeFirst();
+            Player player = operator.lastBoundPlayer;
+            if (player == null || !player.isOnline() || !operator.isLoaded()
+                    || !operator.profile().isLogin() || getOperator(player) != operator) continue;
+            try {
+                operator.queueOnlineSave(player);
+            } catch (RuntimeException failure) {
+                instance.getLogger().log(java.util.logging.Level.SEVERE, "Cannot capture profile " + player.getUniqueId(), failure);
+            }
+            if (!pending.isEmpty()) Bukkit.getScheduler().runTask(instance, () -> captureNext(pending));
+            break;
+        }
     }
 
     @Override
@@ -297,6 +300,8 @@ public class ProfileOperator implements IProfilerOperator {
     @Override
     public void close() throws IOException {
         operators.removeIf((a,p) -> {
+            // There is no later tick after plugin disable. Give delayed retries one last attempt.
+            p.nextSaveAttemptAt = 0;
             p.drainTasksOnCurrentThread();
             return true;
         });

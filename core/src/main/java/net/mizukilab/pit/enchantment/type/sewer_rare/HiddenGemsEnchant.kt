@@ -7,7 +7,6 @@ import net.mizukilab.pit.enchantment.IActionDisplayEnchant
 import net.mizukilab.pit.enchantment.param.event.PlayerOnly
 import net.mizukilab.pit.enchantment.param.item.ArmorOnly
 import net.mizukilab.pit.enchantment.rarity.EnchantmentRarity
-import net.mizukilab.pit.item.IMythicItem
 import net.mizukilab.pit.item.MythicColor
 import net.mizukilab.pit.item.type.mythic.MythicLeggingsItem
 import net.mizukilab.pit.parm.listener.IPlayerBeKilledByEntity
@@ -44,51 +43,45 @@ class HiddenGemsEnchant : AbstractEnchantment(), IPlayerKilledEntity, IPlayerBeK
         enchantLevel: Int, myself: Player, target: Entity, coins: AtomicDouble, experience: AtomicDouble
     ) {
         val playerName = myself.name
-        val currentKills = kills.getOrDefault(playerName, 0)
+        val currentKills = kills.getOrDefault(playerName, 0) + 1
 
         if (currentKills >= killThreshold) {
-            val enchantmentFactor = ThePit.getInstance().enchantmentFactor
-            val rareEnchantments = enchantmentFactor.enchantments.filter { it.rarity == EnchantmentRarity.RARE }
-                .filter { it.canApply(MythicLeggingsItem().toItemStack()) }
-
-            val commonEnchantments = enchantmentFactor.enchantments.filter { it.rarity == EnchantmentRarity.NORMAL }
-                .filter { it.canApply(MythicLeggingsItem().toItemStack()) }
-
-            val selectedEnchantment =
-                (if (RandomUtil.hasSuccessfullyByChance(0.2)) rareEnchantments else commonEnchantments)
-                    .randomOrNull() ?: return
-
-
-            myself.inventory.leggings?.let { itemStack ->
-                val item = itemStack.toMythicItem() as? IMythicItem ?: return
-                val randomLive = Random.nextInt(2, 5)
-
-                item.apply {
-                    enchantments.clear()
-                    color = MythicColor.YELLOW
-                    maxLive = randomLive
-                    live = randomLive
-                    enchantments[selectedEnchantment] = 3
-                    tier = 1
-                }
-
-                myself.inventory.leggings = item.toItemStack()
-                myself.updateInventory()
-                ThePit.getInstance().soundFactory.playSound("gems_sound", myself)
-                kills.remove(playerName)
-                myself.sendMessage(CC.translate("&d&l宝石! &7转换为&d神话之甲"))
+            val leggings = myself.inventory.leggings ?: return
+            val item = leggings.toMythicItem() as? MythicLeggingsItem ?: return
+            val candidates = ThePit.getInstance().enchantmentFactor.enchantments.filter {
+                (it.rarity == EnchantmentRarity.RARE || it.rarity == EnchantmentRarity.NORMAL) &&
+                    it.maxEnchantLevel >= 3 && it.canApply(leggings)
+            }
+            if (candidates.isEmpty()) {
+                myself.sendMessage("§c暂无可用的三级护甲附魔，已保留原甲和进度，请稍后再试。")
                 return
             }
+            val rarity = if (RandomUtil.hasSuccessfullyByChance(0.2)) EnchantmentRarity.RARE else EnchantmentRarity.NORMAL
+            val selected = candidates.filter { it.rarity == rarity }.ifEmpty { candidates }.random()
+            item.apply {
+                enchantments.clear()
+                color = MythicColor.YELLOW
+                maxLive = Random.nextInt(2, 5)
+                live = maxLive
+                enchantments[selected] = 3
+                tier = 1
+            }
+            myself.inventory.leggings = item.toItemStack()
+            kills.remove(playerName)
+            myself.updateInventory()
+            ThePit.getInstance().soundFactory.playSound("gems_sound", myself)
+            myself.sendMessage(CC.translate("&d&l宝石! &7转换为&d神话之甲"))
+            return
         }
 
-        kills[playerName] = currentKills + 1
-        myself.sendMessage(CC.translate("&d&l宝石! &7击杀 &7(&e${currentKills + 1}&7/&c$killThreshold&7)"))
+        kills[playerName] = currentKills
+        myself.sendMessage(CC.translate("&d&l宝石! &7击杀 &7(&e$currentKills&7/&c$killThreshold&7)"))
     }
 
     override fun handlePlayerBeKilledByEntity(
         enchantLevel: Int, myself: Player, target: Entity?, coins: AtomicDouble?, experience: AtomicDouble?
     ) {
-        kills[myself.name] = 0
+        kills.remove(myself.name)
         myself.sendMessage(CC.translate("&d&l宝石! &7击杀清零 (&e0&7/&c$killThreshold&7)"))
     }
 

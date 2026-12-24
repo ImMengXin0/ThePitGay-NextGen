@@ -2,7 +2,6 @@ package net.mizukilab.pit.events.impl.major;
 
 import cn.charlotte.pit.ThePit;
 import cn.charlotte.pit.data.PlayerProfile;
-import cn.charlotte.pit.data.sub.PlayerInv;
 import cn.charlotte.pit.event.PitKillEvent;
 import cn.charlotte.pit.event.PitPlayerSpawnEvent;
 import cn.charlotte.pit.events.*;
@@ -196,7 +195,11 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
         runEventTask(() -> {
             if (!player.isOnline() || player.isDead() || player.getWorld() != block.getWorld()) return;
             PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
-            if (!profile.isLoaded() || profile.isTempInvUsing()) return;
+            if (!profile.beginEventInventory(player)) return;
+            if (!isActive() || !player.isOnline()) {
+                profile.restoreEventInventory(player, true);
+                return;
+            }
             PlayerSpireData data = dataMap.computeIfAbsent(player.getUniqueId(), id -> {
                 PlayerSpireData created = new PlayerSpireData();
                 created.uuid = id;
@@ -207,34 +210,26 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
             data.inArea = true;
             data.soul = 0;
 
-            player.closeInventory();
-            profile.setTempInvUsing(true);
-            profile.setInventory(PlayerInv.fromPlayerInventory(player.getInventory()));
-            profile.getEnderChest().snapshot();
-            profile.getWarehouse().snapshot();
-
-            if (!isActive() || !player.isOnline() || dataMap.get(player.getUniqueId()) != data) return;
-            PlayerUtil.resetPlayer(player, true, true);
-            this.giveInvSets(player);
-            this.teleportPlayer(player, data);
+            boolean admitted = false;
+            try {
+                PlayerUtil.resetPlayer(player, true, true);
+                this.giveInvSets(player);
+                admitted = teleportPlayer(player, data);
+            } finally {
+                if (!admitted && dataMap.get(player.getUniqueId()) == data) leaveSpire(player);
+            }
         });
     }
 
     @EventHandler
     public void onSpawn(PitPlayerSpawnEvent event) {
-        final PlayerSpireData data = dataMap.get(event.getPlayer().getUniqueId());
-        if (data != null) {
-            dataMap.remove(event.getPlayer().getUniqueId());
-        }
-        final PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(event.getPlayer().getUniqueId());
+        leaveSpire(event.getPlayer());
+    }
 
-
-        if (data != null && profile.isLoaded() && profile.isTempInvUsing()) {
-            profile.getInventory()
-                    .applyItemToPlayer(event.getPlayer());
-            profile.getEnderChest().rollback();
-            profile.getWarehouse().rollback();
-            profile.setTempInvUsing(false);
+    private void leaveSpire(Player player) {
+        if (dataMap.remove(player.getUniqueId()) != null) {
+            cooldownList.removeIf(player.getUniqueId()::equals);
+            PlayerProfile.getPlayerProfileByUuid(player.getUniqueId()).restoreEventInventory(player, true);
         }
     }
 
@@ -269,19 +264,7 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent event) {
-        final Player player = event.getPlayer();
-        final PlayerSpireData data = dataMap.get(player.getUniqueId());
-        if (data == null) {
-            return;
-        }
-        PlayerProfile playerProfileByUuid = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
-        playerProfileByUuid.getEnderChest().rollback();
-        playerProfileByUuid.getWarehouse().rollback();
-        if(playerProfileByUuid.isLoaded()){
-            playerProfileByUuid.getInventory().applyItemToPlayer(player);
-            playerProfileByUuid.setTempInvUsing(false);
-        }
-        dataMap.remove(player.getUniqueId());
+        leaveSpire(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -402,7 +385,7 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
         this.rankMap.putAll(map);
     }
 
-    private void teleportPlayer(Player player, PlayerSpireData data) {
+    private boolean teleportPlayer(Player player, PlayerSpireData data) {
         final List<Location> loc = ThePit.getInstance()
                 .getPitConfig()
                 .getSpireFloorLoc();
@@ -426,7 +409,7 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
         //最后，换算成坐标
         final Location finalLocation = new Location(center.getWorld(), center.getX() + randomX, center.getY(), center.getZ() + randomZ);
 
-        player.teleport(finalLocation);
+        return player.teleport(finalLocation);
     }
 
     private void handleUpdate(Player player, PlayerSpireData data) {
@@ -435,7 +418,10 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
         this.giveInvSets(player);
         runEventTask(() -> {
             if (!player.isOnline() || dataMap.get(player.getUniqueId()) != data) return;
-            this.teleportPlayer(player, data);
+            if (!teleportPlayer(player, data)) {
+                leaveSpire(player);
+                return;
+            }
 
             if (data.floor >= 4) {
                 if (this.getArenaOnline(data.floor) >= 2) {
@@ -471,12 +457,8 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
         {
             Bukkit.getOnlinePlayers().forEach(player -> {
                 final PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
-                if (dataMap.containsKey(player.getUniqueId()) && profile.isLoaded() && profile.isTempInvUsing()) {
-                    profile.getInventory().applyItemToPlayer(player);
-                    //?
-                    profile.getEnderChest().rollback();
-                    profile.getWarehouse().rollback();
-                    profile.setTempInvUsing(false);
+                if (dataMap.containsKey(player.getUniqueId())) {
+                    profile.restoreEventInventory(player, true);
                 }
 
                 Location location = ThePit.getInstance().getPitConfig()
@@ -509,10 +491,6 @@ public class SpireEvent extends AbstractEvent implements IEpicEvent, Listener, I
 
             final int rank = rankMap.containsKey(player.getUniqueId()) ? rankMap.get(player.getUniqueId()) : -1;
             final PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
-            if (data != null && profile.isLoaded()) {
-                profile.getEnderChest().unsnapshot();
-                profile.getWarehouse().unsnapshot();
-            }
             if (isAborting() || !profile.isLoaded()) continue;
             double rewardCoins = 0;
             int rewardRenown = 0;

@@ -40,6 +40,22 @@ public abstract class Menu {
             currentlyOpenedInventories.remove(player.getUniqueId());
         }
     }
+
+    // A failed refresh may leave an actionable, partially drawn trade or well open.
+    // Detach before closing so the close event cannot settle the same menu twice.
+    final void discard(Player player) {
+        if (find(player) != this) return;
+        var view = player.getOpenInventory();
+        boolean visible = view != null && find(player, view.getTopInventory()) == this;
+        forget(player, this);
+        setClosedByMenu(true);
+        try {
+            if (visible) player.closeInventory();
+        } finally {
+            onClose(player);
+        }
+    }
+
     private ItemStack createItemStack(Player player, Button button) {
         ItemStack item = button.getButtonItem(player);
 
@@ -79,7 +95,13 @@ public abstract class Menu {
                         inventory = player.getOpenInventory().getTopInventory();
                         update = true;
                     } else {
-                        previousMenu.setClosedByMenu(true);
+                        // ESC already closed a well awaiting its next-tick reopen. A second
+                        // close event for the crafting screen cannot release that well.
+                        if (find(player, player.getOpenInventory().getTopInventory()) != previousMenu) {
+                            previousMenu.discard(player);
+                        } else {
+                            previousMenu.setClosedByMenu(true);
+                        }
                         player.closeInventory();
                     }
                 }
@@ -110,9 +132,7 @@ public abstract class Menu {
                 player.updateInventory();
             } else {
                 if (player.openInventory(inventory) == null) {
-                    forget(player, this);
-                    this.setClosedByMenu(true);
-                    this.onClose(player);
+                    discard(player);
                     return;
                 }
             }
@@ -120,6 +140,11 @@ public abstract class Menu {
             this.onOpen(player);
             this.setClosedByMenu(false);
         } catch (Exception e) {
+            try {
+                discard(player);
+            } catch (Exception cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
             CC.printError(player, e);
         }
     }

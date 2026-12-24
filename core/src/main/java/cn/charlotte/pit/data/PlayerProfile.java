@@ -27,6 +27,7 @@ import net.mizukilab.pit.database.MongoDB;
 import net.mizukilab.pit.item.AbstractPitItem;
 import net.mizukilab.pit.medal.impl.challenge.HundredLevelMedal;
 import net.mizukilab.pit.quest.AbstractQuest;
+import net.mizukilab.pit.trade.TradeInventory;
 import net.mizukilab.pit.util.Utils;
 import net.mizukilab.pit.util.chat.CC;
 import net.mizukilab.pit.util.chat.MessageType;
@@ -37,6 +38,7 @@ import net.mizukilab.pit.util.level.LevelUtil;
 import net.mizukilab.pit.util.random.RandomUtil;
 import net.mizukilab.pit.util.rank.RankUtil;
 import nya.Skip;
+import org.bson.RawBsonDocument;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Sound;
@@ -50,6 +52,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static net.mizukilab.pit.util.rank.RankUtil.CONSTANT_BOT_NAME;
 
@@ -59,6 +62,12 @@ import static net.mizukilab.pit.util.rank.RankUtil.CONSTANT_BOT_NAME;
  */
 @Skip
 @JsonIgnoreProperties(ignoreUnknown = true, value = {
+        // Derived UI strings would resolve ranks and placeholders during database writes.
+        "formattedName",
+        "formattedNameWithRoman",
+        "formattedLevelTag",
+        "formattedLevelTagTabSpec",
+        "formattedLevelTagWithRoman",
         "inArena",
         "streakKills",
         "strikeAssist",
@@ -110,6 +119,9 @@ public class PlayerProfile {
     UUID cachedUUID;
     @JsonIgnore
     private volatile boolean loaded;
+    private final transient AtomicLong saveSequence = new AtomicLong();
+    private final transient Object writeLock = new Object();
+    private transient long committedSave;
     private String playerName;
     private String uuid;
     private String lowerName;
@@ -495,7 +507,6 @@ public class PlayerProfile {
 
                 PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
                 if (profile.isLoaded()) {
-                    profile.setInventory(InventoryUtil.playerInventoryFromPlayer(player));
                     profile.save(player);
                     if (!silent) {
                         CC.boardCast0("&6&l公告! &7正在保存 " + player.getDisplayName() + " 玩家的数据...");
@@ -610,44 +621,62 @@ public class PlayerProfile {
         setStreakKills(0);
     }
 
-    public PlayerProfile save(Player player) {
+    private void updateTotalExperience() {
         this.totalExp = experience;
         for (int i = 0; i < prestige; i++) {
             this.totalExp = totalExp + LevelUtil.getLevelTotalExperience(i, 120);
         }
+    }
 
-        if (!this.loaded) {
-            return this;
-        }
-
-
-        saveData(player);
+    public PlayerProfile save(Player player) {
+        updateTotalExperience();
+        if (loaded) saveData(player);
         return this;
     }
 
     public void saveData(Player player) {
-        final long now = System.currentTimeMillis();
+        captureWrite(player).run();
+    }
+
+    /** Capture all live inventory views on the server thread before scheduling I/O. */
+    public Runnable captureOnlineSave(Player player) {
+        if (!Bukkit.isPrimaryThread()) throw new IllegalStateException("Online saves require the server thread");
+        updateTotalExperience();
+        return captureWrite(player);
+    }
+
+    private Runnable captureWrite(Player player) {
+        long sequence = saveSequence.incrementAndGet();
         if (player != null) {
             this.setInventory(InventoryUtil.playerInventoryFromPlayer(player));
         }
-        //if (invBackups.isEmpty() || invBackups.stream().noneMatch(backup -> now - backup.getTimeStamp() < 10 * 60 * 1000)) {
         final PlayerInvBackup backup = new PlayerInvBackup();
         backup.setUuid(this.uuid);
-        backup.setTimeStamp(now);
         backup.setBackupUuid(UUID.randomUUID().toString());
         backup.setInv(this.inventory);
         backup.setChest(this.enderChest);
         backup.setTimeStamp(System.currentTimeMillis());
 
-        backup.save();
-//        gcBackups(gcBackupIterators(), this, true);
-//           gcBackups(invBackups,this,false);
-// }
+        MongoDB mongo = ThePit.getInstance().getMongoDB();
+        Runnable saveBackup = replacement(mongo.getInvCollection(), PlayerInvBackup.class, backup, "backupUuid", backup.getBackupUuid());
+        Runnable saveProfile = replacement(mongo.getProfileCollection(), PlayerProfile.class, this, "uuid", uuid);
+        return () -> {
+            // A synchronous shutdown or admin save may overtake a pending online save.
+            synchronized (writeLock) {
+                if (sequence <= committedSave) return;
+                saveBackup.run();
+                saveProfile.run();
+                committedSave = sequence;
+            }
+        };
+    }
 
-        ThePit.getInstance()
-                .getMongoDB()
-                .getProfileCollection()
-                .replaceOne(Filters.eq("uuid", this.uuid), this, new ReplaceOptions().upsert(true));
+    private static <T> Runnable replacement(JacksonMongoCollection<T> collection, Class<T> type,
+                                             T data, String key, String value) {
+        var mongo = collection.getMongoCollection();
+        var document = new RawBsonDocument(data, mongo.getCodecRegistry().get(type));
+        var target = mongo.withDocumentClass(RawBsonDocument.class);
+        return () -> target.replaceOne(Filters.eq(key, value), document, new ReplaceOptions().upsert(true));
     }
 
     public PlayerProfile load() {
@@ -1775,6 +1804,32 @@ public class PlayerProfile {
 
     public boolean isTempInvUsing() {
         return this.tempInvUsing;
+    }
+
+    /** Complete menu refunds before freezing the real inventory for a temporary event kit. */
+    public boolean beginEventInventory(Player player) {
+        if (!loaded || tempInvUsing || !player.getUniqueId().equals(getPlayerUuid())) return false;
+        player.closeInventory();
+        net.mizukilab.pit.menu.trade.TradeManager.cancelFor(player);
+        if (!player.isOnline() || !loaded || tempInvUsing) return false;
+        var live = player.getInventory();
+        inventory = new PlayerInv(TradeInventory.copy(live.getContents()), TradeInventory.copy(live.getArmorContents()));
+        enderChest.snapshot();
+        warehouse.snapshot();
+        tempInvUsing = true;
+        return true;
+    }
+
+    public void restoreEventInventory(Player player, boolean finished) {
+        if (!loaded || !tempInvUsing || !player.getUniqueId().equals(getPlayerUuid())) return;
+        inventory.applyItemToPlayer(player);
+        enderChest.rollback();
+        warehouse.rollback();
+        if (finished) {
+            enderChest.unsnapshot();
+            warehouse.unsnapshot();
+            tempInvUsing = false;
+        }
     }
 
     public void setTempInvUsing(boolean tempInvUsing) {

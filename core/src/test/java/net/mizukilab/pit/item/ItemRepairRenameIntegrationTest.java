@@ -2,6 +2,8 @@ package net.mizukilab.pit.item;
 
 import cn.charlotte.pit.ThePit;
 import cn.charlotte.pit.api.PitInternalHook;
+import cn.charlotte.pit.data.PlayerProfile;
+import cn.charlotte.pit.event.PitKillEvent;
 import cn.charlotte.pit.data.sub.PlayerEnderChest;
 import cn.charlotte.pit.data.sub.PlayerWarehouse;
 import cn.charlotte.pit.data.sub.PlayerInv;
@@ -14,6 +16,9 @@ import net.minecraft.server.Bootstrap;
 import net.mizukilab.pit.command.PitCommands;
 import net.mizukilab.pit.config.PitWorldConfig;
 import net.mizukilab.pit.enchantment.EnchantmentFactor;
+import net.mizukilab.pit.enchantment.UnknownEnchantment;
+import net.mizukilab.pit.enchantment.param.item.WeaponOnly;
+import net.mizukilab.pit.enchantment.rarity.EnchantmentRarity;
 import net.mizukilab.pit.item.factory.ItemFactory;
 import net.mizukilab.pit.impl.PitInternalImpl;
 import net.mizukilab.pit.item.type.*;
@@ -148,6 +153,89 @@ public class ItemRepairRenameIntegrationTest {
         type.setColor(MythicColor.RED);
         // Include a real identity so these tests also exercise the UUID cache.
         return edit(type.toItemStack(), tag -> ItemUtil.setUUIDObj(tag.getCompoundOrEmpty("extra"), type.getUuid()));
+    }
+
+    @WeaponOnly
+    public static class RegisteredSwordEnchant extends UnknownEnchantment {
+        private final EnchantmentRarity rarity;
+        public RegisteredSwordEnchant(String id, EnchantmentRarity rarity) {
+            super(id);
+            this.rarity = rarity;
+        }
+        @Override public EnchantmentRarity getRarity() { return rarity; }
+    }
+
+    private void defeatWithJewel() {
+        try (var profiles = mockStatic(PlayerProfile.class)) {
+            var profile = mock(PlayerProfile.class);
+            when(profile.getFormattedName()).thenReturn("Tester");
+            profiles.when(() -> PlayerProfile.getPlayerProfileByUuid(player.getUniqueId())).thenReturn(profile);
+            when(player.getName()).thenReturn("Tester");
+            when(plugin.getSoundFactory()).thenReturn(mock(net.mizukilab.pit.util.sound.SoundFactory.class));
+            when(inventory.getItemInMainHand()).thenAnswer(call -> contents[2]);
+            new JewelSword().onKill(new PitKillEvent(player, mock(Player.class), 0, 0));
+        }
+    }
+
+    @Test public void jewelPromotionUsesRegisteredInstancesAndPreservesTheSwordsColor() {
+        var factor = plugin.getEnchantmentFactor();
+        factor.registerEnchantment(new RegisteredSwordEnchant("jewel_normal", EnchantmentRarity.NORMAL));
+        factor.registerEnchantment(new RegisteredSwordEnchant("jewel_rare", EnchantmentRarity.RARE));
+        var sword = new JewelSword();
+        sword.setKilled(116);
+        contents[2] = weapon(sword);
+        defeatWithJewel();
+        var promoted = new MythicSwordItem();
+        promoted.loadFromItemStack(contents[2]);
+        assertEquals("mythic_sword", ItemUtil.getInternalName(contents[2]));
+        assertEquals(1, promoted.getTier());
+        assertEquals(MythicColor.RED, promoted.getColor());
+        assertEquals(sword.getUuid(), promoted.getUuid());
+        assertEquals(1, promoted.getEnchantments().size());
+        assertEquals(Integer.valueOf(3), promoted.getEnchantments().values().iterator().next());
+    }
+
+    @Test public void emptySwordPoolKeepsTheOriginalItemAndProgressForRetry() {
+        var sword = new JewelSword();
+        sword.setKilled(116);
+        contents[2] = weapon(sword);
+        var original = contents[2].clone();
+        defeatWithJewel();
+        assertEquals(original, contents[2]);
+        verify(player).sendMessage(contains("附魔"));
+    }
+
+    @net.mizukilab.pit.enchantment.param.item.ArmorOnly
+    public static class RegisteredArmorEnchant extends RegisteredSwordEnchant {
+        RegisteredArmorEnchant(String id, EnchantmentRarity rarity) { super(id, rarity); }
+    }
+
+    @Test public void hiddenGemsTriggersOnThe117thKillAndResetsOnDeath() {
+        var gems = new net.mizukilab.pit.enchantment.type.sewer_rare.HiddenGemsEnchant();
+        var factor = plugin.getEnchantmentFactor();
+        factor.registerEnchantment(new RegisteredArmorEnchant("armor_normal", EnchantmentRarity.NORMAL));
+        factor.registerEnchantment(new RegisteredArmorEnchant("armor_rare", EnchantmentRarity.RARE));
+        when(player.getName()).thenReturn("GemsTester");
+        when(plugin.getSoundFactory()).thenReturn(mock(net.mizukilab.pit.util.sound.SoundFactory.class));
+        var pants = new MythicLeggingsItem();
+        pants.getEnchantments().put(gems, 1);
+        when(inventory.getLeggings()).thenReturn(weapon(pants));
+        var other = mock(Player.class);
+        var coins = new com.google.common.util.concurrent.AtomicDouble();
+        var exp = new com.google.common.util.concurrent.AtomicDouble();
+        gems.handlePlayerKilled(1, player, other, coins, exp);
+        gems.handlePlayerBeKilledByEntity(1, player, other, coins, exp);
+        for (int i = 1; i <= 116; i++) gems.handlePlayerKilled(1, player, other, coins, exp);
+        verify(inventory, never()).setLeggings(any());
+        gems.handlePlayerKilled(1, player, other, coins, exp);
+        var result = org.mockito.ArgumentCaptor.forClass(ItemStack.class);
+        verify(inventory).setLeggings(result.capture());
+        var restored = new MythicLeggingsItem();
+        restored.loadFromItemStack(result.getValue());
+        assertEquals(1, restored.getTier());
+        assertEquals(1, restored.getEnchantments().size());
+        assertEquals(3, restored.getEnchantments().values().iterator().nextInt());
+        assertTrue(gems.getText(1, player).contains("0&7/"));
     }
 
     private ItemStack kits(int count) {

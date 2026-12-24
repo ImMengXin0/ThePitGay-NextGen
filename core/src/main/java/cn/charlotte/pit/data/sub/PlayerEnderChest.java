@@ -12,6 +12,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 import javax.annotation.Nullable;
@@ -24,7 +25,7 @@ import java.util.Objects;
 
 @JsonSerialize(using = EnderChestSerializer.class)
 @JsonDeserialize(using = EnderChestDeserializer.class)
-public class PlayerEnderChest {
+public class PlayerEnderChest implements InventoryHolder {
     /**
      * Last inventory
      */
@@ -36,7 +37,7 @@ public class PlayerEnderChest {
     private Inventory inventory;
 
     public PlayerEnderChest() {
-        inventory = Bukkit.createInventory(null, 54, "末影箱");
+        inventory = Bukkit.createInventory(this, 54, "末影箱");
     }
 
     public static PlayerEnderChest deserialization(String string) {
@@ -46,13 +47,33 @@ public class PlayerEnderChest {
     }
 
     public void openEnderChest(Player player) {
-        player.closeInventory();
+        tryOpenEnderChest(player);
+    }
+
+    public boolean tryOpenEnderChest(Player player) {
         PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
-        int row = profile.getEnderChestRow();
+        if (!profile.isLoaded()) return false;
+        if (profile.isTempInvUsing()) {
+            player.sendMessage("§c使用临时背包时无法打开末影箱。");
+            return false;
+        }
+        player.closeInventory();
+        int row = Math.clamp(profile.getEnderChestRow(), 3, 6);
         int limit = row * 9;
         ItemStack[] contents = this.inventory.getContents();
+        // A perk downgrade or older profile can relock a row that still owns items.
         for (int i = limit; i < contents.length; i++) {
-            inventory.setItem(i, new ItemBuilder(Material.WHITE_STAINED_GLASS_PANE).name("&c未解锁的槽位").durability(14).lore("", "&7前面的区域, 以后再来探索吧!").internalName("not_unlock_slot").build());
+            ItemStack item = contents[i];
+            if (item != null && !item.getType().isAir() && !"not_unlock_slot".equals(ItemUtil.getInternalName(item))) {
+                player.sendMessage("§c末影箱第 " + (i / 9 + 1) + " 行仍有物品，请恢复解锁行数后再打开。");
+                return false;
+            }
+        }
+        ItemStack locked = limit < contents.length ? new ItemBuilder(Material.WHITE_STAINED_GLASS_PANE)
+                .name("&c未解锁的槽位").durability(14).lore("", "&7前面的区域, 以后再来探索吧!")
+                .internalName("not_unlock_slot").build() : null;
+        for (int i = limit; i < contents.length; i++) {
+            inventory.setItem(i, locked);
         }
         for (int i = 27; i < contents.length; i++) {
             if (i >= limit) {
@@ -66,7 +87,7 @@ public class PlayerEnderChest {
                 }
             }
         }
-        player.openInventory(inventory);
+        return player.openInventory(inventory) != null;
     }
     public void rollback() {
         if (lastInventory != null) {
@@ -91,6 +112,7 @@ public class PlayerEnderChest {
         return InventoryUtil.itemsToString(itemStacks);
     }
 
+    @Override
     public Inventory getInventory() {
         return this.inventory;
     }

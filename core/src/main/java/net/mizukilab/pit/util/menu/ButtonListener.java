@@ -114,27 +114,34 @@ public class ButtonListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onInventoryClose(InventoryCloseEvent event) {
         Player player = (Player) event.getPlayer();
-        Menu openMenu = Menu.find(player, event.getInventory());
+        var closed = event.getInventory();
+        Menu openMenu = Menu.find(player, closed);
 
         if (openMenu != null) {
+            boolean pendingReopen = false;
             try {
                 openMenu.onClose(player);
-                Menu.forget(player, openMenu);
-            } catch (CancelOp e){
+            } catch (CancelOp e) {
                 Bukkit.getScheduler().runTask(ThePit.getInstance(), () -> {
-                    if (Menu.find(player) != openMenu) return;
-                    InventoryType type = player.getOpenInventory().getTopInventory().getType();
-                    if (player.isOnline() && !player.isDead()
-                            && (type == InventoryType.CRAFTING || type == InventoryType.PLAYER)) {
-                        if (player.openInventory(event.getInventory()) != null) {
+                    if (Menu.find(player, closed) != openMenu) return;
+                    boolean reopened = false;
+                    try {
+                        if (!player.isOnline() || player.isDead()) return;
+                        InventoryType type = player.getOpenInventory().getTopInventory().getType();
+                        if ((type == InventoryType.CRAFTING || type == InventoryType.PLAYER)
+                                && player.openInventory(closed) != null && Menu.find(player, closed) == openMenu) {
                             openMenu.openMenu(player);
-                            return;
+                            reopened = true;
                         }
+                    } finally {
+                        if (!reopened && Menu.find(player, closed) == openMenu) openMenu.discard(player);
                     }
-                    openMenu.setClosedByMenu(true);
-                    openMenu.onClose(player);
-                    Menu.forget(player, openMenu);
                 });
+                pendingReopen = true;
+            } finally {
+                if (!pendingReopen && Menu.find(player, closed) == openMenu) {
+                    Menu.forget(player, openMenu);
+                }
             }
         }
     }

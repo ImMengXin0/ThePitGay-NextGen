@@ -3,6 +3,7 @@ package cn.charlotte.pit.data.serializer;
 import cn.charlotte.pit.data.sub.PlayerWarehouse;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.SerializerProvider;
 
 import java.io.IOException;
@@ -21,8 +22,8 @@ public class WarehouseSerializer extends JsonSerializer<PlayerWarehouse> {
             gen.writeStartObject();
             gen.writeStringField("content", content);
             gen.writeEndObject();
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (RuntimeException e) {
+            throw JsonMappingException.from(gen, "Cannot serialize warehouse", e);
         }
     }
-} 
+}

@@ -4,6 +4,7 @@ import cn.charlotte.pit.data.PlayerProfile;
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
+import net.mizukilab.pit.BukkitDataTestSupport;
 import net.mizukilab.pit.PaperTestBootstrap;
 import net.mizukilab.pit.config.TabConfiguration;
 import net.mizukilab.pit.nametag.PlayerNameFormat;
@@ -18,7 +19,7 @@ import java.util.UUID;
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
-public class NametagTeamColorTest {
+public class NametagTeamColorTest extends BukkitDataTestSupport {
     @Test public void placeholderPrefixSetsAndUpdatesNativeTeamColor() throws Exception {
         var config = TabConfiguration.INSTANCE;
         String oldPrefix = config.getNametagPrefix(), oldSuffix = config.getNametagSuffix();

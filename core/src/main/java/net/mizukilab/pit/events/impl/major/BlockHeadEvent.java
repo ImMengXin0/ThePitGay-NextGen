@@ -2,7 +2,6 @@ package net.mizukilab.pit.events.impl.major;
 
 import cn.charlotte.pit.ThePit;
 import cn.charlotte.pit.data.PlayerProfile;
-import cn.charlotte.pit.data.sub.PlayerInv;
 import cn.charlotte.pit.event.PitPlayerSpawnEvent;
 import cn.charlotte.pit.event.PitProfileLoadedEvent;
 import cn.charlotte.pit.events.AbstractEvent;
@@ -385,10 +384,7 @@ public class BlockHeadEvent extends AbstractEvent implements IEpicEvent, Listene
             for (Player player : Bukkit.getServer().getOnlinePlayers()) {
                 PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
                 if (!profile.isLoaded() || !dataMap.containsKey(player.getUniqueId()) || !profile.isTempInvUsing()) continue;
-                PlayerProfile.getPlayerProfileByUuid(player.getUniqueId()).getInventory().applyItemToPlayer(player);
-                profile.getEnderChest().rollback();
-                profile.getWarehouse().rollback();
-                profile.setTempInvUsing(false);
+                profile.restoreEventInventory(player, true);
             }
             entities.removeIf(i -> {
                 i.remove();
@@ -424,9 +420,7 @@ public class BlockHeadEvent extends AbstractEvent implements IEpicEvent, Listene
     public void onSpawn(PitPlayerSpawnEvent event) {
         if (!dataMap.containsKey(event.getPlayer().getUniqueId())) return;
         PlayerProfile playerProfileByUuid = PlayerProfile.getPlayerProfileByUuid(event.getPlayer().getUniqueId());
-        playerProfileByUuid.getInventory().applyItemToPlayer(event.getPlayer());
-        playerProfileByUuid.getEnderChest().rollback();
-        playerProfileByUuid.getWarehouse().rollback();
+        playerProfileByUuid.restoreEventInventory(event.getPlayer(), false);
         sendPacket(event.getPlayer());
     }
 
@@ -438,17 +432,12 @@ public class BlockHeadEvent extends AbstractEvent implements IEpicEvent, Listene
             return;
         }
         PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
-        if (profile.isLoaded() && profile.isTempInvUsing()) {
-            profile.getInventory().applyItemToPlayer(player);
-            profile.getEnderChest().rollback();
-            profile.getWarehouse().rollback();
-            profile.setTempInvUsing(false);
-        }
+        profile.restoreEventInventory(player, true);
         dataMap.remove(player.getUniqueId());
         pup.remove(player.getUniqueId());
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
     @SneakyThrows
     public void onProfileLoad(PitProfileLoadedEvent event) {
         Player player = Bukkit.getPlayer(event.getPlayerProfile().getPlayerUuid());
@@ -485,25 +474,15 @@ public class BlockHeadEvent extends AbstractEvent implements IEpicEvent, Listene
 
     public void newdata(Player player) {
         if (player == null || !player.isOnline() || dataMap.containsKey(player.getUniqueId())) return;
-        if (!PlayerProfile.getPlayerProfileByUuid(player.getUniqueId()).isLoaded()
-                || PlayerProfile.getPlayerProfileByUuid(player.getUniqueId()).isTempInvUsing()) return;
-        PlayerBlockHeadData data;
-        if (!dataMap.containsKey(player.getUniqueId())) {
-            data = new PlayerBlockHeadData();
-            data.uuid = player.getUniqueId();
-            data.name = player.getName();
-            dataMap.put(player.getUniqueId(), data);
-        }
-        data = dataMap.get(player.getUniqueId());
+        PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
+        if (!profile.beginEventInventory(player)) return;
+        PlayerBlockHeadData data = new PlayerBlockHeadData();
+        data.uuid = player.getUniqueId();
+        data.name = player.getName();
         data.belong = 0;
         data.block = pickRandomBlockMaterial();
         dataMap.put(player.getUniqueId(), data);
 
-        PlayerProfile profile = PlayerProfile.getPlayerProfileByUuid(player.getUniqueId());
-        profile.setTempInvUsing(true);
-        profile.setInventory(PlayerInv.fromPlayerInventory(player.getInventory()));
-        profile.getEnderChest().snapshot();
-        profile.getWarehouse().snapshot();
         sendPacket(player);
     }
 

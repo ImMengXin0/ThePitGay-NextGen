@@ -373,6 +373,27 @@ public class TradeSafetyIntegrationTest extends BukkitDataTestSupport {
         assertEquals(1000, a.profile.getCoins(), 0);
     }
 
+    @Test public void failedTradeRefreshClosesBothMenusAndRefundsExactlyOnce() {
+        TradeManager trade = start();
+        trade.setCoins(b.player, 100);
+        a.contents[9] = new ItemStack(Material.DIAMOND, 3);
+        labels.close();
+        labels = mockConstruction(TargetConfirmButton.class, (button, context) ->
+                when(button.getButtonItem(a.player)).thenThrow(new IllegalStateException("test: trade render failed")));
+        a.click(27, ClickType.LEFT);
+        assertTrue(trade.isEnd());
+        assertTrue(TradeManager.trades.isEmpty());
+        assertNull(Menu.find(a.player));
+        assertNull(Menu.find(b.player));
+        assertSame(a.crafting, a.view.getTopInventory());
+        assertSame(b.crafting, b.view.getTopInventory());
+        trade.onPlayerCancel(a.player);
+        assertEquals(3, a.count(Material.DIAMOND));
+        assertEquals(0, b.count(Material.DIAMOND));
+        assertEquals(1000, b.profile.getCoins(), 0);
+        assertTrue(logs.constructed().isEmpty());
+    }
+
     @Test public void repeatedMixedTransactionsPreserveGlobalItemAndCoinTotals() {
         Random random = new Random(74301);
         for (int round = 0; round < 60; round++) {

@@ -352,15 +352,17 @@ public class MenuRoutingIntegrationTest extends BukkitDataTestSupport {
             assertSame(secondMenu, Menu.find(second.player, second.view.getTopInventory()));
             assertNotNull(firstMenu);
             assertNotNull(secondMenu);
-            ItemStack offered = mock(ItemStack.class);
-            when(offered.getType()).thenReturn(Material.DIAMOND_SWORD);
-            when(offered.getAmount()).thenReturn(1);
-            when(offered.clone()).thenReturn(offered);
+            ItemStack offered = new ItemStack(Material.DIAMOND_SWORD);
             when(first.bottom.getItem(9)).thenReturn(offered);
             items.when(() -> ItemUtil.canTrade(offered)).thenReturn(true);
             assertTrue(first.click(first.view.getTopInventory().getSize(), ClickType.LEFT).isCancelled());
             assertEquals(1, trade.getAItems().size());
-            assertSame(offered, trade.getAItems().get(0));
+            assertEquals(offered, trade.getAItems().get(0));
+            assertNotSame(offered, trade.getAItems().get(0));
+            assertEquals(offered, first.view.getTopInventory().getItem(0));
+            assertEquals(offered, second.view.getTopInventory().getItem(5));
+            verify(first.player).updateInventory();
+            verify(second.player).updateInventory();
             assertSame(firstMenu, Menu.find(first.player));
             assertSame(secondMenu, Menu.find(second.player));
             assertTrue(cancelled.isEmpty());
@@ -369,6 +371,28 @@ public class MenuRoutingIntegrationTest extends BukkitDataTestSupport {
             first.player.closeInventory();
             assertEquals(List.of(first.player), cancelled);
         }
+    }
+
+    @Test public void initialRenderFailureNeverRegistersAnInvisibleMenu() {
+        Surface surface = new Surface();
+        Button broken = button();
+        when(broken.getButtonItem(surface.player)).thenThrow(new IllegalStateException("test: render failed"));
+        Menu menu = menu(Map.of(10, broken));
+        menu.openMenu(surface.player);
+        assertNull(Menu.find(surface.player));
+        verify(surface.player, never()).openInventory(any(Inventory.class));
+        Menu next = menu(Map.of(11, button()));
+        next.openMenu(surface.player);
+        assertSame(next, Menu.find(surface.player, surface.view.getTopInventory()));
+    }
+
+    @Test public void unexpectedCloseFailureStillForgetsTheMenu() {
+        Surface surface = new Surface();
+        Menu menu = menu(Map.of(10, button()));
+        menu.openMenu(surface.player);
+        doThrow(new IllegalStateException("test: close failed")).doNothing().when(menu).onClose(surface.player);
+        assertThrows(IllegalStateException.class, surface.player::closeInventory);
+        assertNull(Menu.find(surface.player));
     }
 
     @Test public void blankMenuSlotsCannotAcceptCursorItemsOrDraggedItems() {

@@ -72,16 +72,20 @@ public class PlayerWarehouse {
 
         if (string != null && !string.isEmpty()) {
             String[] warehouseData = string.split("\\|");
-            for (int i = 0; i < warehouseData.length && i < 10; i++) {
-                if (!warehouseData[i].isEmpty()) {
-                    ItemStack[] items = InventoryUtil.stringToItems(warehouseData[i]);
-                    Inventory inv = warehouse.getWarehouse(i + 1);
-                    if (items != null && items.length > 0) {
-                        ItemStack[] limitedItems = new ItemStack[45];
-                        int copyLength = Math.min(items.length, 45);
-                        System.arraycopy(items, 0, limitedItems, 0, copyLength);
-                        inv.setContents(limitedItems);
+            for (int i = 0; i < warehouseData.length; i++) {
+                if (warehouseData[i].isEmpty()) continue;
+                ItemStack[] items = InventoryUtil.stringToItems(warehouseData[i]);
+                if (items == null) continue;
+                Inventory inv = warehouse.warehouses.get(i + 1);
+                int capacity = inv == null ? 0 : inv.getSize();
+                // Older saves may pad a page with empty slots. Never truncate actual items.
+                for (int slot = capacity; slot < items.length; slot++) {
+                    if (items[slot] != null && !isBarrierPlaceholder(items[slot])) {
+                        throw new IllegalArgumentException("Warehouse item outside capacity: page " + (i + 1) + ", slot " + slot);
                     }
+                }
+                if (inv != null) {
+                    inv.setContents(java.util.Arrays.copyOf(items, capacity));
                     warehouse.fillEmptySlots(inv);
                 }
             }

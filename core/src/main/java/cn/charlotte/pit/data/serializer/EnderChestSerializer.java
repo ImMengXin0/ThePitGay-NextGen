@@ -3,6 +3,7 @@ package cn.charlotte.pit.data.serializer;
 import cn.charlotte.pit.data.sub.PlayerEnderChest;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import net.mizukilab.pit.util.inventory.InventoryUtil;
 import net.mizukilab.pit.util.item.ItemUtil;
@@ -38,8 +39,8 @@ public class EnderChestSerializer extends JsonSerializer<PlayerEnderChest> {
             gen.writeStartObject();
             gen.writeStringField("content", content);
             gen.writeEndObject();
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (RuntimeException e) {
+            throw JsonMappingException.from(gen, "Cannot serialize ender chest", e);
         }
     }
 }
